@@ -234,32 +234,29 @@ export function CheckinForm() {
                 <MapPin className="h-3.5 w-3.5" /> {options.length > 1 ? t.chooseWhere : t.parkHere}
               </div>
               {options.length > 1 ? (
-                <div className="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t.chooseLot}>
-                  {options.map((id, i) => {
+                <div className={`mt-2 grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} role="radiogroup" aria-label={t.chooseLot}>
+                  {options.map((id) => {
                     const o = lotById(id)!;
                     const pic = guestPic(id);
-                    const wide = options.length % 2 === 1 && i === options.length - 1; // odd one out fills the row
                     const active = id === lot.id;
                     return (
                       <button key={id} type="button" role="radio" aria-checked={active} onClick={() => setPick(id)}
-                        className={`relative overflow-hidden rounded-xl border-2 bg-white text-left transition active:scale-[0.98] ${wide ? "col-span-2" : ""} ${
-                          active ? "border-brand-500 shadow-md shadow-brand-600/10" : "border-slate-200 hover:border-slate-300"}`}>
+                        className={`relative flex flex-col justify-start overflow-hidden rounded-xl border-2 bg-white text-left transition active:scale-[0.98] ${
+                          active ? "border-brand-500 shadow-md shadow-brand-600/10" : "border-slate-200 opacity-80 hover:border-slate-300 hover:opacity-100"}`}>
                         {pic && (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={pic.src} alt="" className={`${wide ? "h-28" : "h-20"} w-full object-cover`} />
+                          <img src={pic.src} alt="" className="h-12 w-full object-cover" />
                         )}
-                        <span className="block p-2.5">
-                          <span className="flex items-center gap-1.5">
-                            <span className={`h-2.5 w-2.5 rounded-full ${o.dot}`} />
-                            <span className="font-extrabold">{t.lotName[o.id]}</span>
+                        <span className="block px-2 py-1.5">
+                          <span className="flex items-center gap-1">
+                            <span className={`h-2 w-2 shrink-0 rounded-full ${o.dot}`} />
+                            <span className="truncate text-sm font-extrabold">{t.lotName[o.id]}</span>
                           </span>
-                          <span className="block text-xs text-slate-500">
-                            {t.lotRule[o.id]}
-                          </span>
+                          <span className="block text-[11px] leading-tight text-slate-500">{t.lotRule[o.id]}</span>
                         </span>
                         {active && (
-                          <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-brand-600 text-white shadow">
-                            <CircleCheck className="h-4 w-4" />
+                          <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-white shadow">
+                            <CircleCheck className="h-3.5 w-3.5" />
                           </span>
                         )}
                       </button>
