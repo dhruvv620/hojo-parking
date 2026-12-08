@@ -88,12 +88,12 @@ export default function QrPage() {
                 : <div className="skeleton aspect-square w-full" />}
             </div>
             <ul className="mx-auto mt-8 max-w-sm space-y-2 text-left">
-              {LOTS.filter((l) => l.id !== "hotel").map((l) => (
+              {LOTS.map((l) => (
                 <li key={l.id} className="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-2.5">
                   <span className={`h-3 w-3 shrink-0 rounded-full ${l.dot}`} />
-                  <b className="w-14 shrink-0">{l.name}</b>
+                  <b className="w-20 shrink-0">{l.name}</b>
                   <span className="leading-tight text-slate-600">
-                    {l.rule}
+                    {l.id === "hotel" ? WORDS.en.lotRule.hotel : l.rule}
                     <span className="block text-sm italic text-slate-400">{WORDS.es.lotRule[l.id]}</span>
                   </span>
                 </li>
