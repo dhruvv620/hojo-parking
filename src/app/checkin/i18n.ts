@@ -59,7 +59,7 @@ const en = {
   opensGoogle: ["Opens the lot in Google Maps. Tap ", "Directions", " there."] as [string, string, string],
   vehicle: { car: "Car", suv: "SUV", truck: "Truck" } as Record<VehicleType, string>,
   lotName: { lot1: "Lot 1", lot2: "Lot 2", lot3: "Lot 3", hotel: "Hotel Lot" } as Record<LotId, string>,
-  lotRule: { lot1: "Cars & SUVs only", lot2: "Trucks only", lot3: "Any vehicle", hotel: "Ask the front desk" } as Record<LotId, string>,
+  lotRule: { lot1: "Cars & SUVs only", lot2: "Trucks only", lot3: "Any vehicle", hotel: "Cars & SUVs only" } as Record<LotId, string>,
   lotPlace: {
     lot1: "Fenced lot on E Melvin St",
     lot2: "401 N 41st St",
@@ -120,7 +120,7 @@ const es: typeof en = {
   opensGoogle: ["Abre el estacionamiento en Google Maps. Ahí toque ", "Cómo llegar", "."],
   vehicle: { car: "Auto", suv: "SUV", truck: "Pickup" },
   lotName: { lot1: "Lote 1", lot2: "Lote 2", lot3: "Lote 3", hotel: "Lote del hotel" },
-  lotRule: { lot1: "Solo autos y SUV", lot2: "Solo pickups", lot3: "Cualquier vehículo", hotel: "Pregunte en la recepción" },
+  lotRule: { lot1: "Solo autos y SUV", lot2: "Solo pickups", lot3: "Cualquier vehículo", hotel: "Solo autos y SUV" },
   lotPlace: {
     lot1: "Lote cercado en E Melvin St",
     lot2: "401 N 41st St",

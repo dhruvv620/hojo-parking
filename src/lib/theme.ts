@@ -1,7 +1,7 @@
 /**
  * Light / dark colors. Staff pick Light, Dark or Auto (dark from 8 PM to 6 AM)
  * in the account menu; it is remembered on each device. The guest check-in
- * page always follows the phone's own setting. Printing is always light.
+ * page is always light. Printing is always light.
  */
 export type ThemeChoice = "light" | "dark" | "auto";
 export const THEME_KEY = "hojo-theme";
@@ -14,9 +14,9 @@ export const DARK_UNTIL = 6; // 6 AM
  */
 export const themeScript = `(function(){try{
 var guest=location.pathname.indexOf('/checkin')===0;
-var c=guest?'system':(localStorage.getItem('${THEME_KEY}')||'light');
+var c=guest?'light':(localStorage.getItem('${THEME_KEY}')||'light');
 var h=new Date().getHours();
-var d=c==='dark'||(c==='auto'&&(h>=${DARK_FROM}||h<${DARK_UNTIL}))||(c==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+var d=c==='dark'||(c==='auto'&&(h>=${DARK_FROM}||h<${DARK_UNTIL}));
 document.documentElement.setAttribute('data-theme',d?'dark':'light');
 }catch(e){}})();`;
 
@@ -32,11 +32,10 @@ export function getThemeChoice(): ThemeChoice {
 export function applyTheme() {
   const guest = location.pathname.startsWith("/checkin");
   const h = new Date().getHours();
-  const c = guest ? "system" : getThemeChoice();
+  const c = guest ? "light" : getThemeChoice();
   const dark =
     c === "dark" ||
-    (c === "auto" && (h >= DARK_FROM || h < DARK_UNTIL)) ||
-    (c === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    (c === "auto" && (h >= DARK_FROM || h < DARK_UNTIL));
   document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
 }
 

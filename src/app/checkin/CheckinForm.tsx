@@ -22,6 +22,20 @@ const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDat
 const daysFromToday = (d: Date) => Math.round((startOfDay(d).getTime() - startOfDay(new Date()).getTime()) / 86_400_000);
 const niceError = (m: string) => m.replace(/^[A-Z_]+:\s*/, "");
 
+/** Lots a guest can pick. The Hotel Lot is for cars and SUVs only. */
+const GUEST_LOTS: LotId[] = ["lot1", "lot2", "lot3", "hotel"];
+const guestFits = (id: LotId, v: VehicleType) => (id === "hotel" ? v !== "truck" : lotFits(id, v));
+
+/** Pictures guests see, with arrows showing the way in. Falls back to the staff map picture. */
+const GUEST_PIC: Partial<Record<LotId, { src: string; w: number; h: number }>> = {
+  lot1: { src: "/maps/guest-lot1.webp", w: 1196, h: 1036 },
+  lot3: { src: "/maps/guest-lot3.webp", w: 1536, h: 634 },
+};
+function guestPic(id: LotId) {
+  const l = lotById(id)!;
+  return GUEST_PIC[id] ?? (l.src ? { src: l.src, w: l.w, h: l.h } : null);
+}
+
 /** Public form guests open by scanning the QR sign at the front desk. */
 export function CheckinForm() {
   const token = useSearchParams().get("k") ?? "";
@@ -65,7 +79,7 @@ export function CheckinForm() {
   // lots this guest may use: allowed for their vehicle, not marked Full by staff,
   // and (Lot 1) not out of spots. Cars & SUVs: Lot 1 / Lot 3; trucks: Lot 2 / Lot 3.
   const options: LotId[] = vehicle
-    ? (["lot1", "lot2", "lot3"] as LotId[]).filter((id) => lotFits(id, vehicle) && !lotsFull.includes(id) && !(id === "lot1" && !lot1Open))
+    ? GUEST_LOTS.filter((id) => guestFits(id, vehicle) && !lotsFull.includes(id) && !(id === "lot1" && !lot1Open))
     : [];
   const lot = lotById(pick && options.includes(pick) ? pick : options[0]);
   // the lot they'd normally get, for the "ask the front desk" message when nothing is open
@@ -162,10 +176,10 @@ export function CheckinForm() {
                 <span className="text-2xl font-extrabold text-slate-900">{t.lotName[l.id]}</span>
               </div>
               <div className="text-sm text-slate-600">{t.lotPlace[l.id]} · {t.lotRule[l.id]}</div>
-              {l.src && (
+              {(() => { const pic = guestPic(l.id); return pic && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={l.src} alt={t.fromAbove(t.lotName[l.id])} className="mt-3 w-full rounded-xl object-cover" style={{ aspectRatio: `${l.w} / ${l.h}`, maxHeight: 260 }} />
-              )}
+                <img src={pic.src} alt={t.fromAbove(t.lotName[l.id])} className="mt-3 w-full rounded-xl" style={{ aspectRatio: `${pic.w} / ${pic.h}` }} />
+              ); })()}
               <div className="mt-3"><DirectionsButtons lot={l.id} size="lg" words={t} /></div>
             </div>
             ) : (
@@ -221,16 +235,18 @@ export function CheckinForm() {
               </div>
               {options.length > 1 ? (
                 <div className="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t.chooseLot}>
-                  {options.map((id) => {
+                  {options.map((id, i) => {
                     const o = lotById(id)!;
+                    const pic = guestPic(id);
+                    const wide = options.length % 2 === 1 && i === options.length - 1; // odd one out fills the row
                     const active = id === lot.id;
                     return (
                       <button key={id} type="button" role="radio" aria-checked={active} onClick={() => setPick(id)}
-                        className={`relative overflow-hidden rounded-xl border-2 bg-white text-left transition active:scale-[0.98] ${
+                        className={`relative overflow-hidden rounded-xl border-2 bg-white text-left transition active:scale-[0.98] ${wide ? "col-span-2" : ""} ${
                           active ? "border-brand-500 shadow-md shadow-brand-600/10" : "border-slate-200 hover:border-slate-300"}`}>
-                        {o.src && (
+                        {pic && (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={o.src} alt="" className="h-20 w-full object-cover" />
+                          <img src={pic.src} alt="" className={`${wide ? "h-28" : "h-20"} w-full object-cover`} />
                         )}
                         <span className="block p-2.5">
                           <span className="flex items-center gap-1.5">
@@ -250,17 +266,23 @@ export function CheckinForm() {
                     );
                   })}
                 </div>
-              ) : (
+              ) : null}
+              {/* full picture of the chosen lot, with the arrows showing the way in */}
+              {options.length > 1 && (() => { const pic = guestPic(lot.id); return pic && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={lot.id} src={pic.src} alt={t.fromAbove(t.lotName[lot.id])} className="mt-3 w-full animate-fade rounded-xl" style={{ aspectRatio: `${pic.w} / ${pic.h}` }} />
+              ); })()}
+              {options.length > 1 ? null : (
                 <>
                   <div className="mt-1 flex items-center gap-2">
                     <span className={`h-3 w-3 rounded-full ${lot.dot}`} />
                     <span className="text-xl font-extrabold">{t.lotName[lot.id]}</span>
                     <span className="text-sm text-slate-500">· {t.lotRule[lot.id]}</span>
                   </div>
-                  {lot.src && (
+                  {(() => { const pic = guestPic(lot.id); return pic && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={lot.src} alt={t.fromAbove(t.lotName[lot.id])} className="mt-3 w-full rounded-xl object-cover" style={{ maxHeight: 220 }} />
-                  )}
+                    <img src={pic.src} alt={t.fromAbove(t.lotName[lot.id])} className="mt-3 w-full rounded-xl" style={{ aspectRatio: `${pic.w} / ${pic.h}` }} />
+                  ); })()}
                 </>
               )}
               <div className="mt-3 text-sm text-slate-600"><b className="text-slate-800">{t.lotName[lot.id]}</b> · {t.lotPlace[lot.id]}</div>
@@ -272,10 +294,10 @@ export function CheckinForm() {
               <SquareParking className="h-4 w-4 text-slate-400" /> {t.rules}
             </div>
             <ul className="space-y-1.5">
-              {LOTS.filter((l) => l.id !== "hotel").map((l) => (
+              {LOTS.map((l) => (
                 <li key={l.id} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition ${!askDesk && lot?.id === l.id ? "bg-brand-50 ring-1 ring-brand-200" : ""}`}>
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${l.dot}`} />
-                  <b className="w-14 shrink-0">{t.lotName[l.id]}</b>
+                  <b className="w-20 shrink-0">{t.lotName[l.id]}</b>
                   <span className="flex-1 text-slate-600">{t.lotRule[l.id]}</span>
                   {lotsFull.includes(l.id) && <span className="chip bg-red-100 text-red-700">{t.full}</span>}
                   {!askDesk && lot?.id === l.id && <ArrowRight className="h-4 w-4 text-brand-600" />}
