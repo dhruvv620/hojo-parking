@@ -8,6 +8,7 @@ import { useRun } from "./Toast";
 import { updateStay, undoTo } from "@/lib/actions";
 import type { ParkingRecord, Payment } from "@/lib/types";
 import { DAY, fmtDateTime, fmtTime } from "@/lib/time";
+import { DAILY_RATE } from "@/lib/config";
 
 const PAYMENTS: { value: Payment; label: string; sub: string; icon: React.ReactNode; on: string }[] = [
   { value: "paid", label: "Paid", sub: "Customer paid", icon: <CircleCheck />, on: "border-emerald-500 bg-emerald-50 text-emerald-800 shadow-[0_0_0_3px_rgb(16_185_129/0.15)]" },
@@ -61,13 +62,15 @@ export function UpdateStayDialog({ record, presetAdd = 0, onClose, onSaved }: {
   const diff = days - record.days;
   const needsPayment = diff > 0;
   const missingPayment = needsPayment && !payment;
+  // price of the extra days; used when no amount is typed
+  const extraPrice = diff > 0 ? diff * DAILY_RATE : 0;
 
   async function save() {
     setTried(true);
     if (!record || (diff === 0 && !note.trim())) return;
     if (missingPayment) return;
     setBusy(true);
-    const amt = amount.trim() ? Number(amount.replace(/[^0-9.]/g, "")) : null;
+    const amt = amount.trim() ? Number(amount.replace(/[^0-9.]/g, "")) : extraPrice > 0 && payment !== "free" ? extraPrice : null;
     const msg = diff > 0 ? `Extended by ${diff} day${diff > 1 ? "s" : ""}.` : diff < 0 ? `Shortened by ${-diff} day${diff < -1 ? "s" : ""}.` : "Note added.";
     const before = record;
     const ok = await run(updateStay(record, { days, payment, amount: Number.isFinite(amt) ? amt : null, note }), msg, {
@@ -173,6 +176,11 @@ export function UpdateStayDialog({ record, presetAdd = 0, onClose, onSaved }: {
             );
           })}
         </div>
+        {extraPrice > 0 && (
+          <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            Extra {diff} day{diff > 1 ? "s" : ""} × {"$" + DAILY_RATE.toFixed(2)} = <b className="tabular-nums">{"$" + extraPrice.toFixed(2)}</b> to collect
+          </p>
+        )}
         {tried && missingPayment && (
           <p className="mt-1.5 text-xs font-medium text-red-600">Choose whether the customer paid for the extra days.</p>
         )}
@@ -183,7 +191,7 @@ export function UpdateStayDialog({ record, presetAdd = 0, onClose, onSaved }: {
           <label className="label" htmlFor="amount">Amount <span className="font-normal text-slate-400">(optional)</span></label>
           <div className="relative">
             <DollarSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input id="amount" inputMode="decimal" className="input pl-8 tabular-nums" placeholder="0.00"
+            <input id="amount" inputMode="decimal" className="input pl-8 tabular-nums" placeholder={extraPrice > 0 ? extraPrice.toFixed(2) : "0.00"}
               value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
           </div>
         </div>

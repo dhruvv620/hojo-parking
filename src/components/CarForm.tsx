@@ -13,7 +13,7 @@ import { LOTS, VEHICLES, lotById, lotFits, normalizeLot, recordLot, suggestLot, 
 import { VehicleIcon } from "./ui/bits";
 import { useLotsFull } from "@/lib/useLotsFull";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { LOT_CAPACITY } from "@/lib/config";
+import { DAILY_RATE, LOT_CAPACITY } from "@/lib/config";
 import { PAYMENT_METHODS, isLotFullError, type ParkingRecord, type PaymentMethod, type Source } from "@/lib/types";
 import { addDays, fmtDateTime, fmtTime, fromLocalInput, toLocalInput } from "@/lib/time";
 import { CustomerSuggest, type Customer } from "./CustomerSuggest";
@@ -127,6 +127,12 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
   const isBackfill = isNew && arrivalPicked && new Date(arrivalIso).getTime() < Date.now() - 15 * 60_000;
   const days = Math.max(1, Math.min(365, Number(f.days) || 1));
   const checkout = addDays(arrivalIso, days);
+  // price of the stay and what is still to collect
+  const price = days * DAILY_RATE;
+  const paidNow = f.amount_paid.trim() === "" ? null : Number(f.amount_paid) || 0;
+  const toCollect = Math.max(0, price - (paidNow ?? 0));
+  const fullyPaid = paidNow != null && toCollect === 0;
+  const usd = (n: number) => "$" + n.toFixed(2);
   // If Lot 1 fills up while this form is open, move the car to Lot 3 automatically.
   const lot: LotId | null = f.lot === "lot1" && lotFull ? "lot3" : f.lot;
   const lotInfo = lotById(lot);
@@ -305,13 +311,34 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
           )}
         </div>
 
+        {/* price of the stay: days x daily rate */}
+        <div className={"mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-4 py-3 " +
+          (fullyPaid ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50")}>
+          <div className="min-w-0 flex-1">
+            <div className={"text-xs font-bold uppercase tracking-wider " + (fullyPaid ? "text-emerald-700" : "text-amber-700")}>
+              {fullyPaid ? "Paid in full" : paidNow != null ? "Still to collect" : isNew ? "Amount to collect" : "Price for this stay"}
+            </div>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-2xl font-extrabold tabular-nums text-slate-900">{usd(fullyPaid ? price : paidNow != null ? toCollect : price)}</span>
+              <span className="text-sm text-slate-600">
+                {days} day{days > 1 ? "s" : ""} × {usd(DAILY_RATE)} = {usd(price)}{paidNow != null && toCollect > 0 ? " · " + usd(paidNow) + " paid" : ""}
+              </span>
+            </div>
+          </div>
+          {!fullyPaid && (
+            <button type="button" className="btn-secondary btn-sm" onClick={() => set("amount_paid", price.toFixed(2))}>
+              <Check /> Paid {usd(price)}
+            </button>
+          )}
+        </div>
+
         {/* payment for the stay (shows on the receipt) */}
-        <div className="mt-5 grid gap-4 border-t border-slate-100 pt-5 sm:grid-cols-[180px_1fr]">
+        <div className="mt-4 grid gap-4 sm:grid-cols-[180px_1fr]">
           <div>
             <label className="label" htmlFor="amount-paid">Amount paid <span className="font-normal text-slate-400">(optional)</span></label>
             <div className="relative">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">$</span>
-              <input id="amount-paid" inputMode="decimal" className="input pl-7 tabular-nums" placeholder="0.00" value={f.amount_paid}
+              <input id="amount-paid" inputMode="decimal" className="input pl-7 tabular-nums" placeholder={price.toFixed(2)} value={f.amount_paid}
                 onChange={(e) => set("amount_paid", e.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1").slice(0, 8))} />
             </div>
           </div>
@@ -474,6 +501,7 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
         <div className="flex items-center justify-end gap-3">
           <span className="mr-auto hidden text-sm text-slate-500 sm:block">
             {isFuture ? "Saved as a future reservation." : `Leaves ${fmtDateTime(checkout)}.`}
+            {" "}{fullyPaid ? <b className="text-emerald-700">Paid {usd(price)}.</b> : <b className="text-amber-700">Collect {usd(paidNow != null ? toCollect : price)}.</b>}
           </span>
           <button type="submit" className="btn-primary btn-lg w-full sm:w-auto" disabled={busy}>
             {busy ? <LoaderCircle className="animate-spin" /> : isNew ? (isFuture ? <CalendarCheck /> : <LogIn />) : <Check />}
