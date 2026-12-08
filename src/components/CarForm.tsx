@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import {
-  ArrowRightLeft, BedDouble, CalendarRange, ChevronDown, CalendarCheck, CalendarClock, CalendarDays, Check, CircleAlert, Clock, DoorOpen, Globe,
+  ArrowRightLeft, BedDouble, CalendarRange, ChevronDown, CalendarCheck, CalendarClock, Check, CircleAlert, DoorOpen, Globe,
   Hash, Info, LoaderCircle, LogIn, MapPin, Minus, Phone, Plus, RectangleHorizontal, Sparkles, SquareParking,
   TriangleAlert, UserRound, X, Banknote, CreditCard, Ellipsis,
 } from "lucide-react";
@@ -42,7 +42,8 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
   // Inside spots this car could take. A car already inside keeps its spot.
   const lotFull = insideCount >= LOT_CAPACITY && !wasInside;
 
-  const [mode, setMode] = useState<"now" | "future">(record?.status === "reserved" ? "future" : "now");
+  // Add Car: check-in is "now" until staff pick another date (earlier to backfill, later for a reservation)
+  const [arrivalPicked, setArrivalPicked] = useState(!!record);
   const [f, setF] = useState({
     guest_name: record?.guest_name ?? "",
     confirmation_number: record?.confirmation_number ?? "",
@@ -57,7 +58,6 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
     lot: (record ? recordLot(record) : suggestLot(null, lotFull)) as LotId | null,
     vehicle_type: (record?.vehicle_type ?? null) as VehicleType | null,
     arrival: toLocalInput(record?.arrival_at ?? new Date()),
-    futureArrival: toLocalInput(record?.status === "reserved" ? record.arrival_at : nextMorning()),
     days: record?.days ?? 1,
     notes: record?.notes ?? "",
     amount_paid: record?.amount_paid != null ? String(record.amount_paid) : "",
@@ -121,12 +121,10 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
         }
       : {};
 
-  const isFuture = isNew ? mode === "future" : record.status === "reserved";
-  const arrivalIso = isFuture
-    ? fromLocalInput(f.futureArrival)
-    : isNew
-      ? new Date().toISOString()
-      : fromLocalInput(f.arrival);
+  const arrivalIso = isNew && !arrivalPicked ? new Date().toISOString() : fromLocalInput(f.arrival);
+  // a check-in more than 15 minutes ahead is saved as a reservation
+  const isFuture = isNew ? new Date(arrivalIso).getTime() > Date.now() + 15 * 60_000 : record.status === "reserved";
+  const isBackfill = isNew && arrivalPicked && new Date(arrivalIso).getTime() < Date.now() - 15 * 60_000;
   const days = Math.max(1, Math.min(365, Number(f.days) || 1));
   const checkout = addDays(arrivalIso, days);
   // If Lot 1 fills up while this form is open, move the car to Lot 3 automatically.
@@ -204,30 +202,41 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
       <section className="card p-5 sm:p-6">
         <SectionTitle icon={<CalendarClock />} title="Stay" sub="How long the car is staying." />
 
-        {isNew && (
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            <Choice active={mode === "now"} onClick={() => setMode("now")} icon={<LogIn />} title="Arriving now" sub="Car is here, parking it" />
-            <Choice active={mode === "future"} onClick={() => setMode("future")} icon={<CalendarDays />} title="Future reservation" sub="Coming on a later date" />
-          </div>
-        )}
-
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <div className="order-1">
-            <label className="label">{isFuture ? "Expected arrival" : "Arrived"}</label>
-            {isNew && !isFuture ? (
-              <div className="input-readonly gap-2"><Clock className="h-4 w-4 text-slate-400" /> Now, {fmtTime(new Date())}</div>
-            ) : (
-              <DatePicker ariaLabel={isFuture ? "Expected arrival" : "Arrived"}
-                value={new Date(isFuture ? f.futureArrival : f.arrival)}
-                minDate={isFuture ? new Date() : undefined}
-                onChange={(d) => set(isFuture ? "futureArrival" : "arrival", toLocalInput(d))} />
+            <div className="flex items-baseline justify-between gap-2">
+              <label className="label">Check-in</label>
+              {isNew && arrivalPicked && (
+                <button type="button" className="mb-1.5 text-xs font-semibold text-brand-700 hover:underline"
+                  onClick={() => { setArrivalPicked(false); set("arrival", toLocalInput(new Date())); }}>
+                  Set to now
+                </button>
+              )}
+            </div>
+            <DatePicker ariaLabel="Check-in"
+              value={new Date(arrivalIso)}
+              onChange={(d) => { setArrivalPicked(true); set("arrival", toLocalInput(d)); }}
+              triggerClassName="input flex items-center gap-2 text-left"
+              renderTrigger={() => (
+                <>
+                  <CalendarClock className="h-4 w-4 shrink-0 text-slate-400" />
+                  <span className="flex-1 truncate font-semibold">
+                    {isNew && !arrivalPicked ? <>Now <span className="font-normal text-slate-500">· {fmtDateTime(arrivalIso)}</span></> : fmtDateTime(arrivalIso)}
+                  </span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                </>
+              )} />
+            {isNew && (
+              <p className="mt-1.5 text-xs text-slate-500">
+                {isFuture ? "Later date: saved as a reservation." : isBackfill ? "Earlier date: backfilling a past check-in." : "Pick an earlier date to backfill."}
+              </p>
             )}
           </div>
           {isNew || !onUpdateStay ? (
             <>
           <div className="order-3 sm:order-2">
-            <label className="label">Leaves by</label>
-            <DatePicker mode="date" ariaLabel="Leaves by" value={checkout}
+            <label className="label">Check-out</label>
+            <DatePicker mode="date" ariaLabel="Check-out" value={checkout}
               minDate={addDays(arrivalIso, 1)}
               onChange={(d) => set("days", daysBetween(new Date(arrivalIso), d))}
               footer={(d) => {
@@ -276,7 +285,7 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
           ) : (
             <>
           <div className="order-3 sm:order-2">
-            <label className="label">Leaves by</label>
+            <label className="label">Check-out</label>
             <div className="flex h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-gradient-to-b from-emerald-50 to-emerald-100/60 px-3.5 font-semibold text-emerald-800">
               <CalendarCheck className="h-4 w-4 shrink-0" />
               <span className="flex-1 truncate">{fmtDateTime(checkout)}</span>
@@ -324,9 +333,15 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
           <div className="mt-5 flex gap-3 rounded-xl border border-violet-100 bg-violet-50/70 px-4 py-3 text-sm text-violet-900">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
             <p>
-              Shows under <b>Upcoming reservations</b> and does not take a spot. When the guest shows up, press <b>Arrived</b>.
-              The paid days start counting from that moment.
+              {isNew ? <>Check-in is on a later date, so this is saved as a <b>reservation</b>. </> : null}It shows under <b>Upcoming reservations</b> and
+              does not take a spot. When the guest shows up, press <b>Guest arrived</b>. The paid days start counting from that moment.
             </p>
+          </div>
+        )}
+        {isBackfill && new Date(checkout).getTime() <= Date.now() && (
+          <div className="mt-5 flex gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+            <p>This stay already ended on <b>{fmtDateTime(checkout)}</b>. It will be saved straight into <b>History</b> and won&apos;t take a spot.</p>
           </div>
         )}
       </section>
@@ -484,35 +499,6 @@ function daysBetween(from: Date, to: Date) {
   const a = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
   const b = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
   return Math.max(1, Math.min(365, Math.round((b - a) / 86_400_000)));
-}
-
-function nextMorning() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  d.setHours(12, 0, 0, 0);
-  return d;
-}
-
-function Choice({ active, onClick, icon, title, sub, disabled }: {
-  active: boolean; onClick: () => void; icon: React.ReactNode; title: string; sub: string; disabled?: boolean;
-}) {
-  return (
-    <button type="button" onClick={onClick} data-active={active} disabled={disabled} aria-pressed={active}
-      className="choice group relative flex flex-col items-start gap-2.5 p-3.5 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors [&>svg]:h-5 [&>svg]:w-5 ${
-        active ? "bg-brand-600 text-white shadow-md shadow-brand-600/30" : "bg-slate-100 text-slate-500"}`}>
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={`block font-bold ${active ? "text-brand-900" : "text-slate-800"}`}>{title}</span>
-        <span className="block text-xs text-slate-500 sm:truncate">{sub}</span>
-      </span>
-      <span className={`absolute right-3 top-3 flex h-5 w-5 sm:static shrink-0 items-center justify-center rounded-full border-2 transition ${
-        active ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300"}`}>
-        {active && <Check className="h-3 w-3" strokeWidth={3.5} />}
-      </span>
-    </button>
-  );
 }
 
 function Field({ label, value, onChange, type = "text", placeholder, required, autoFocus, mono, icon, onFocus, onBlur, onKeyDown, inputRef, suggest }: {
