@@ -29,6 +29,7 @@ const guestFits = (id: LotId, v: VehicleType) => (id === "hotel" ? v !== "truck"
 /** Pictures guests see, with arrows showing the way in. Falls back to the staff map picture. */
 const GUEST_PIC: Partial<Record<LotId, { src: string; w: number; h: number }>> = {
   lot1: { src: "/maps/guest-lot1.webp", w: 1196, h: 1036 },
+  lot2: { src: "/maps/guest-lot2.webp", w: 1218, h: 1096 },
   lot3: { src: "/maps/guest-lot3.webp", w: 1536, h: 634 },
 };
 function guestPic(id: LotId) {
