@@ -112,6 +112,8 @@ If you set up the database before an update was released, run the matching file 
 - `supabase/update-13-devices.sql`: device log and **Remove device** (account menu → Staff → Devices).
 - `supabase/update-14-pin-and-payments.sql`: **Manager PIN** for risky actions (set it under account menu → Staff), **Amount paid / Paid by** on each stay for the printable receipt, and the **Undo** history entry. Forgot the PIN? Run this in the Supabase SQL Editor, then set a new one:
   `update public.app_settings set value = '' where key = 'manager_pin';`
+- `supabase/update-15-guest-hotel-lot.sql`: guests with a car or SUV can choose the **Hotel Lot**.
+- `supabase/update-16-truck-models.sql`: a pickup or large van (Tacoma, F-150, Ram, Sprinter...) entered as Car or SUV on the guest form is saved as a **Truck** and goes to Lot 2 (or Lot 3). The model list is in `src/lib/truckModels.ts` and in this file; change both together.
 
 ## Changing the lot size
 

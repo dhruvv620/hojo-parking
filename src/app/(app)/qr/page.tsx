@@ -99,6 +99,10 @@ export default function QrPage() {
                 </li>
               ))}
             </ul>
+            <p className="mx-auto mt-5 max-w-sm rounded-xl border-2 border-red-300 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-800">
+              {WORDS.en.towTitle} {WORDS.en.towText}
+              <span className="block font-normal italic text-red-700">{WORDS.es.towTitle} {WORDS.es.towText}</span>
+            </p>
             <p className="mt-6 text-sm text-slate-500">Takes about a minute. Need help? Ask the front desk.</p>
             <p className="text-sm italic text-slate-400">Toma como un minuto. ¿Necesita ayuda? Pregunte en la recepción.</p>
             <p className="mt-2 text-xs text-slate-400">The form is in English and Spanish · El formulario está en inglés y español</p>
