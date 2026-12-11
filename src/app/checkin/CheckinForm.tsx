@@ -10,7 +10,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { HOTEL_NAME } from "@/lib/config";
 import { LOTS, VEHICLES, lotById, lotFits, suggestLot, type LotId, type VehicleType } from "@/lib/lots";
 import { DatePicker } from "@/components/ui/DatePicker";
-import { VehicleIcon } from "@/components/ui/bits";
+import { truckKind, type TruckKind } from "@/lib/truckModels";
 import { DirectionsButtons } from "@/components/DirectionsButtons";
 import { LANG_KEY, WORDS, startingLang, translateError, type Lang, type Words } from "./i18n";
 
@@ -52,6 +52,8 @@ export function CheckinForm() {
   const [error, setError] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
+  // set when the make/model is a pickup or large van and we switched them to Truck
+  const [switched, setSwitched] = useState<{ name: string; kind: TruckKind; lotChanged: boolean } | null>(null);
   const [lang, setLangState] = useState<Lang>("en");
   const t = WORDS[lang];
 
@@ -86,6 +88,23 @@ export function CheckinForm() {
   // the lot they'd normally get, for the "ask the front desk" message when nothing is open
   const usual = vehicle ? lotById(suggestLot(vehicle, !lot1Open)) : null;
   const askDesk = !!vehicle && options.length === 0;
+  // a pickup or large van entered as Car or SUV: make it a Truck. If they had
+  // Lot 1 or the Hotel Lot (no trucks there), move them to Lot 2. Lot 3 takes
+  // any vehicle, so that choice stays. The database does the same check.
+  const lotId = lot?.id ?? null;
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const kind = truckKind(f.make, f.model);
+      if (!kind) { setSwitched(null); return; }
+      if (vehicle === "truck") return;
+      const keep = lotId === "lot3";
+      setVehicle("truck");
+      setPick(keep ? "lot3" : "lot2");
+      setSwitched({ name: `${f.make.trim()} ${f.model.trim()}`, kind, lotChanged: !!vehicle && !keep });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [f.make, f.model, vehicle, lotId]);
+
   const missing = {
     vehicle: !vehicle,
     name: f.name.trim().length < 2,
@@ -169,6 +188,13 @@ export function CheckinForm() {
             <p className="mt-1 text-slate-600">{(() => { const [a, b, c] = t.registered(done.plate); return <>{a}<b className="font-mono">{b}</b>{c}</>; })()}</p>
           </div>
           <div className="space-y-4 px-6 pb-6">
+            <div role="alert" className="flex gap-3 rounded-2xl border-2 border-red-300 bg-red-50 p-4">
+              <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+              <div>
+                <div className="font-bold text-red-800">{t.towTitle}</div>
+                <p className="text-sm text-red-700">{t.towText}</p>
+              </div>
+            </div>
             {l ? (
             <div className="rounded-2xl border-2 border-brand-200 bg-brand-50 p-4">
               <div className="text-xs font-bold uppercase tracking-wider text-brand-700">{t.parkIn}</div>
@@ -201,7 +227,7 @@ export function CheckinForm() {
             <p className="text-center text-sm text-slate-500">{t.showDesk}</p>
           </div>
         </div>
-        <button type="button" className="btn-ghost mx-auto mt-4 flex" onClick={() => { setDone(null); setVehicle(null); setTried(false); setF({ name: "", phone: "", plate: "", state: "AZ", make: "", model: "", color: "", confirmation: "", website: "" }); }}>
+        <button type="button" className="btn-ghost mx-auto mt-4 flex" onClick={() => { setDone(null); setVehicle(null); setSwitched(null); setTried(false); setF({ name: "", phone: "", plate: "", state: "AZ", make: "", model: "", color: "", confirmation: "", website: "" }); }}>
           {t.another}
         </button>
       </Shell>
@@ -215,9 +241,12 @@ export function CheckinForm() {
         <Card n={1} title={t.whatParking} missing={tried && missing.vehicle}>
           <div className="grid grid-cols-3 gap-2">
             {VEHICLES.map((v) => (
-              <button key={v.id} type="button" onClick={() => setVehicle(v.id)} data-active={vehicle === v.id} aria-pressed={vehicle === v.id}
-                className="choice flex flex-col items-center gap-1.5 py-4 text-sm font-bold text-slate-700 data-[active=true]:text-brand-700">
-                <VehicleIcon type={v.id} className="h-7 w-7" />
+              <button key={v.id} type="button" onClick={() => setVehicle(v.id)} aria-pressed={vehicle === v.id}
+                className="group flex flex-col items-center gap-1.5 text-sm font-bold text-slate-700 aria-pressed:text-brand-700">
+                <span data-active={vehicle === v.id} className="choice flex h-20 w-full items-center justify-center p-2 group-active:scale-[0.985]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/vehicles/${v.id}.webp`} alt="" className="max-h-full max-w-full mix-blend-multiply" />
+                </span>
                 {t.vehicle[v.id]}
               </button>
             ))}
@@ -233,6 +262,7 @@ export function CheckinForm() {
             <div className="animate-rise border-b border-slate-100 bg-gradient-to-b from-brand-50/80 to-white p-4">
               <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700">
                 <MapPin className="h-3.5 w-3.5" /> {options.length > 1 ? t.chooseWhere : t.parkHere}
+                {switched?.lotChanged && <span className="chip ml-auto bg-amber-100 normal-case tracking-normal text-amber-800">{t.changed}</span>}
               </div>
               {options.length > 1 ? (
                 <div className={`mt-2 grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} role="radiogroup" aria-label={t.chooseLot}>
@@ -326,6 +356,16 @@ export function CheckinForm() {
             <Input id="model" label={t.model} required value={f.model} onChange={(v) => set("model", v)} placeholder="Camry"
               error={tried && missing.model ? t.required : undefined} />
           </div>
+          {switched && (
+            <div role="status" className="flex animate-rise gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div>
+                <b className="text-amber-900">{t.truckTitle(switched.name, switched.kind)}</b>
+                <p className="mt-0.5 text-amber-800">{t.truckBody(switched.lotChanged && lot ? t.lotName[lot.id] : null)}</p>
+                <p className="mt-1.5 text-xs font-semibold text-amber-700">{t.notTruck}</p>
+              </div>
+            </div>
+          )}
           <Input id="color" label={t.color} value={f.color} onChange={(v) => set("color", v)} placeholder={t.optional} />
         </Card>
 
