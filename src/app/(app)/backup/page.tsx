@@ -123,11 +123,11 @@ export default function BackupPage() {
     setBusy("csv");
     try {
       const cars = (await fetchAll("parking_records", "arrival_at")) as unknown as ParkingRecord[];
-      const head = ["Guest", "Phone", "Room", "Confirmation #", "Booked", "Vehicle", "Plate", "State", "Car", "Lot", "Status", "Checked in", "Days", "Leaves by", "Checked out early", "Amount paid", "Paid by", "Notes"];
+      const head = ["Guest", "Phone", "Room", "Confirmation #", "Booked", "Vehicle", "Plate", "State", "Car", "Lot", "Status", "Checked in", "Days", "Leaves by", "Checked out early", "Amount paid", "Paid by", "Parking booked on", "Notes"];
       const rows = cars.map((r) => csvRow([
         r.guest_name, r.phone, r.room_number, r.confirmation_number, sourceLabel(r.source), vehicleLabel(r.vehicle_type), r.license_plate,
         r.plate_state, carLabel(r), lotName(recordLot(r)), r.status, fmtDateTime(r.arrival_at), r.days, fmtDateTime(r.checkout_at),
-        r.checked_out_at ? fmtDateTime(r.checked_out_at) : "", r.amount_paid ?? "", r.payment_method ?? "", r.notes,
+        r.checked_out_at ? fmtDateTime(r.checked_out_at) : "", r.amount_paid ?? "", r.payment_method ?? "", r.booking_site ?? "", r.notes,
       ]));
       download(`parking-cars-${today}.csv`, [head.join(","), ...rows].join("\n"), "text/csv");
       toast(`Downloaded ${cars.length} cars.`);

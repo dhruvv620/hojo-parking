@@ -17,6 +17,8 @@ import { DAILY_RATE, LOT_CAPACITY } from "@/lib/config";
 import { PAYMENT_METHODS, isLotFullError, type ParkingRecord, type PaymentMethod, type Source } from "@/lib/types";
 import { addDays, fmtDateTime, fmtTime, fromLocalInput, toLocalInput } from "@/lib/time";
 import { CustomerSuggest, type Customer } from "./CustomerSuggest";
+import { SiteInput } from "./SiteInput";
+import { useBookingSites } from "@/lib/useBookingSites";
 
 const PAY_ICON: Record<PaymentMethod, React.ReactNode> = {
   cash: <Banknote />, card: <CreditCard />, online: <Globe />, other: <Ellipsis />,
@@ -44,9 +46,11 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
 
   // Add Car: check-in is "now" until staff pick another date (earlier to backfill, later for a reservation)
   const [arrivalPicked, setArrivalPicked] = useState(!!record);
+  const bookingSites = useBookingSites().names;
   const [f, setF] = useState({
     guest_name: record?.guest_name ?? "",
     confirmation_number: record?.confirmation_number ?? "",
+    booking_site: record?.booking_site ?? "",
     phone: record?.phone ?? "",
     room_number: record?.room_number ?? "",
     source: (record?.source ?? "walk_in") as Source,
@@ -147,6 +151,8 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
     const payload = {
       guest_name: f.guest_name.trim(),
       confirmation_number: f.confirmation_number.trim() || null,
+      // only sent when used, so saving still works before update 17 is run
+      ...(f.booking_site.trim() || record?.booking_site ? { booking_site: f.booking_site.trim() || null } : {}),
       phone: f.phone.trim() || null,
       room_number: f.room_number.trim() || null,
       source: f.source,
@@ -425,8 +431,12 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
             <Field label="Model" value={f.model} onChange={(v) => set("model", v)} placeholder="Camry" />
             <Field label="Color" value={f.color} onChange={(v) => set("color", v)} placeholder="Gray" />
           </div>
-          <Field label="Confirmation #" value={f.confirmation_number} onChange={(v) => set("confirmation_number", v)}
-            icon={<Hash />} placeholder="From the online booking" mono {...lookupProps("confirmation_number")} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <SiteInput label="Parking booked on" value={f.booking_site} onChange={(v) => set("booking_site", v.slice(0, 60))}
+              sites={bookingSites} placeholder="e.g. Rightway Parking" />
+            <Field label="Confirmation #" value={f.confirmation_number} onChange={(v) => set("confirmation_number", v)}
+              icon={<Hash />} placeholder="From the online booking" mono {...lookupProps("confirmation_number")} />
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Phone" value={f.phone} onChange={(v) => set("phone", v)} type="tel" icon={<Phone />} placeholder="Optional" />
             <Field label="Room #" value={f.room_number} onChange={(v) => set("room_number", v)} icon={<BedDouble />} placeholder="Optional" />

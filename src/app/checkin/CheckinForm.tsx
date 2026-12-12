@@ -11,6 +11,7 @@ import { HOTEL_NAME } from "@/lib/config";
 import { LOTS, VEHICLES, lotById, lotFits, suggestLot, type LotId, type VehicleType } from "@/lib/lots";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { truckKind, type TruckKind } from "@/lib/truckModels";
+import { SiteInput } from "@/components/SiteInput";
 import { DirectionsButtons } from "@/components/DirectionsButtons";
 import { LANG_KEY, WORDS, startingLang, translateError, type Lang, type Words } from "./i18n";
 
@@ -46,7 +47,7 @@ export function CheckinForm() {
   const [lotsFull, setLotsFull] = useState<LotId[]>([]);
   const [pick, setPick] = useState<LotId | null>(null);
   const [vehicle, setVehicle] = useState<VehicleType | null>(null);
-  const [f, setF] = useState({ name: "", phone: "", plate: "", state: "AZ", make: "", model: "", color: "", confirmation: "", website: "" });
+  const [f, setF] = useState({ name: "", phone: "", plate: "", state: "AZ", make: "", model: "", color: "", confirmation: "", website: "", site: "" });
   const [checkout, setCheckout] = useState<Date>(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d; });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +55,7 @@ export function CheckinForm() {
   const [done, setDone] = useState<Done | null>(null);
   // set when the make/model is a pickup or large van and we switched them to Truck
   const [switched, setSwitched] = useState<{ name: string; kind: TruckKind; lotChanged: boolean } | null>(null);
+  const [sites, setSites] = useState<string[]>([]);
   const [lang, setLangState] = useState<Lang>("en");
   const t = WORDS[lang];
 
@@ -74,6 +76,10 @@ export function CheckinForm() {
         setLotsFull(data.lots_full ?? []);
         setStatus("ready");
       }
+    });
+    // booking sites to suggest (works without update 17: just no suggestions)
+    supabaseBrowser().rpc("guest_booking_sites", { p_token: token }).then(({ data }: { data: unknown }) => {
+      if (Array.isArray(data)) setSites(data.filter((x): x is string => typeof x === "string"));
     });
   }, [token]);
 
@@ -108,6 +114,8 @@ export function CheckinForm() {
   const missing = {
     vehicle: !vehicle,
     name: f.name.trim().length < 2,
+    phone: f.phone.replace(/\D/g, "").length < 7,
+    site: !f.site.trim(),
     plate: f.plate.trim().length < 2,
     make: !f.make.trim(),
     model: !f.model.trim(),
@@ -136,11 +144,17 @@ export function CheckinForm() {
       p_confirmation: f.confirmation.trim(),
       p_checkout_date: ymd(checkout),
       p_website: f.website,
+      p_booking_site: f.site.trim(),
     };
     let { data, error } = await supabaseBrowser().rpc("guest_check_in", { ...args, p_lot: lot?.id ?? null });
-    // before update 11 the database doesn't know p_lot: send without it
-    if (error && /p_lot|function|schema cache/i.test(error.message)) {
-      ({ data, error } = await supabaseBrowser().rpc("guest_check_in", args));
+    // older database (before update 17 / 11): send without the new fields
+    if (error && /p_booking_site|p_lot|function|schema cache/i.test(error.message)) {
+      const { p_booking_site: _site, ...older } = args;
+      void _site;
+      ({ data, error } = await supabaseBrowser().rpc("guest_check_in", { ...older, p_lot: lot?.id ?? null }));
+      if (error && /p_lot|function|schema cache/i.test(error.message)) {
+        ({ data, error } = await supabaseBrowser().rpc("guest_check_in", older));
+      }
     }
     setBusy(false);
     if (error) {
@@ -227,7 +241,7 @@ export function CheckinForm() {
             <p className="text-center text-sm text-slate-500">{t.showDesk}</p>
           </div>
         </div>
-        <button type="button" className="btn-ghost mx-auto mt-4 flex" onClick={() => { setDone(null); setVehicle(null); setSwitched(null); setTried(false); setF({ name: "", phone: "", plate: "", state: "AZ", make: "", model: "", color: "", confirmation: "", website: "" }); }}>
+        <button type="button" className="btn-ghost mx-auto mt-4 flex" onClick={() => { setDone(null); setVehicle(null); setSwitched(null); setTried(false); setF({ name: "", phone: "", plate: "", state: "AZ", make: "", model: "", color: "", confirmation: "", website: "", site: "" }); }}>
           {t.another}
         </button>
       </Shell>
@@ -336,10 +350,14 @@ export function CheckinForm() {
         </section>
 
         {/* 2. guest */}
-        <Card n={2} title={t.yourDetails} missing={tried && missing.name}>
+        <Card n={2} title={t.yourDetails} missing={tried && (missing.name || missing.phone)}>
           <Input id="full-name" label={t.fullName} required icon={<UserRound />} value={f.name} onChange={(v) => set("name", v)} autoComplete="name"
             error={tried && missing.name ? t.enterName : undefined} />
-          <Input id="phone" label={t.phone} icon={<Phone />} value={f.phone} onChange={(v) => set("phone", v)} type="tel" autoComplete="tel" placeholder={t.optional} />
+          <div>
+            <Input id="phone" label={t.phone} required icon={<Phone />} value={f.phone} onChange={(v) => set("phone", v.slice(0, 25))} type="tel" autoComplete="tel"
+              placeholder="(602) 555-0123" error={tried && missing.phone ? t.enterPhone : undefined} />
+            {!(tried && missing.phone) && <p className="mt-1.5 text-xs text-slate-500">{t.phoneHint}</p>}
+          </div>
         </Card>
 
         {/* 3. car */}
@@ -386,11 +404,17 @@ export function CheckinForm() {
                 </>
               )} />
           </div>
-          <Input id="booked-online-confirmation-" label={t.confirmation} icon={<Hash />} value={f.confirmation} mono
-            onChange={(v) => set("confirmation", v)} autoComplete="off" placeholder={t.optional} />
           {/* spam trap: hidden from people */}
           <input type="text" name="website" tabIndex={-1} autoComplete="off" value={f.website} onChange={(e) => set("website", e.target.value)}
             className="absolute -left-[9999px] h-0 w-0 opacity-0" aria-hidden />
+        </Card>
+
+        {/* 5. where they booked the parking */}
+        <Card n={5} title={t.parkingBooking} missing={tried && missing.site}>
+          <SiteInput id="booking-site" label={t.whereBooked} required value={f.site} onChange={(v) => set("site", v.slice(0, 60))} sites={sites}
+            placeholder={t.sitePlaceholder} words={t.siteWords} error={tried && missing.site ? t.enterSite : undefined} />
+          <Input id="booked-online-confirmation-" label={t.confirmation} icon={<Hash />} value={f.confirmation} mono
+            onChange={(v) => set("confirmation", v)} autoComplete="off" placeholder={t.optional} />
         </Card>
 
         {error && (

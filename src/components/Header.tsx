@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, DatabaseBackup, Users, History, LayoutDashboard, LogOut, Plus, QrCode } from "lucide-react";
+import { ChartColumn, ChevronDown, DatabaseBackup, Users, History, LayoutDashboard, LogOut, Plus, QrCode } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { HOTEL_NAME } from "@/lib/config";
 import { Menu } from "./ui/Dropdown";
@@ -13,7 +13,9 @@ import { ThemeSwitch } from "./ThemeSwitch";
 const links = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/history", label: "History", icon: History },
-  { href: "/qr", label: "Guest QR", icon: QrCode },
+  { href: "/reports", label: "Reports", icon: ChartColumn },
+  // on phones Guest QR is only in the account menu, so the bar fits
+  { href: "/qr", label: "Guest QR", icon: QrCode, wide: true },
 ];
 
 export function Header() {
@@ -52,7 +54,7 @@ export function Header() {
             const Icon = l.icon;
             return (
               <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined}
-                className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold transition-all duration-200 sm:px-3 ${
+                className={`${"wide" in l ? "hidden sm:flex" : "flex"} h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold transition-all duration-200 sm:px-3 ${
                   active ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
                 }`}>
                 <Icon className="h-4 w-4" />
