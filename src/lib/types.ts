@@ -35,6 +35,8 @@ export interface ParkingRecord {
   /** What the guest paid for the stay (shown on the receipt). */
   amount_paid?: number | null;
   payment_method?: PaymentMethod | null;
+  /** Where the guest booked the parking (Rightway Parking, Way.com...). */
+  booking_site?: string | null;
   created_at: string;
   updated_at: string;
 }

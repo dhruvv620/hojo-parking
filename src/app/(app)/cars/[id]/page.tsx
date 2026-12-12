@@ -16,7 +16,7 @@ import { Avatar, EmptyState, LotChip, Plate, VehicleIcon } from "@/components/ui
 import { recordLot } from "@/lib/lots";
 import { StayHistory } from "@/components/StayHistory";
 import { UpdateStayDialog } from "@/components/UpdateStayDialog";
-import { ArrowLeft, CalendarRange, CalendarX2, Clock, Ellipsis, LogIn, LogOut, Receipt, SearchX, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, CalendarRange, CalendarX2, Clock, Ellipsis, Globe, LogIn, LogOut, Receipt, SearchX, Trash2, Undo2 } from "lucide-react";
 import { cancelReservation, checkOutNow, deleteRecord, markArrived, restoreReservation, undoTo } from "@/lib/actions";
 
 const STATUS: Record<LiveStatus, { text: string; cls: string; dot: string }> = {
@@ -123,6 +123,7 @@ export default function EditCarPage() {
               </span>
               {record.status !== "reserved" && <LotChip lot={recordLot(record)} />}
               {record.source === "guest_form" && <span className="chip bg-slate-100 text-slate-600">Self check-in</span>}
+              {record.booking_site && <span className="chip bg-slate-100 text-slate-600" title="Where the parking was booked"><Globe className="h-3 w-3" /> {record.booking_site}</span>}
               {record.confirmation_number && <span className="font-mono text-xs">#{record.confirmation_number}</span>}
               {unpaid > 0 && (
                 <span className="chip bg-amber-100 text-amber-800 ring-1 ring-inset ring-amber-200">

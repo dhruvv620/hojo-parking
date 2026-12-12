@@ -20,7 +20,7 @@ const CARS = [
   ["checkout_at", "Leaves by"], ["checked_out_at", "Checked out early at"], ["notes", "Notes"],
   ["spot_map", "Map lot"], ["spot_x", "Map X"], ["spot_y", "Map Y"],
   ["created_at", "Created"], ["updated_at", "Last changed"], ["deleted_at", "Deleted at"],
-  ["amount_paid", "Amount paid"], ["payment_method", "Paid by"],
+  ["amount_paid", "Amount paid"], ["payment_method", "Paid by"], ["booking_site", "Parking booked on"],
 ];
 const CHANGES = [
   ["id", "Change ID"], ["record_id", "Record ID"], ["changed_at", "When"], ["changed_by_email", "By"],
