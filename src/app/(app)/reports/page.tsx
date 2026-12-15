@@ -8,7 +8,7 @@ import { useBookingSites, type BookingSite } from "@/lib/useBookingSites";
 import { siteKey } from "@/components/SiteInput";
 import { useToast } from "@/components/Toast";
 
-type Row = { id: string; booking_site: string | null; arrival_at: string; days: number; amount_paid: number | null };
+type Row = { id: string; booking_site: string | null; arrival_at: string; days: number };
 type PeriodId = "7d" | "30d" | "month" | "year" | "all";
 
 const PERIODS: { id: PeriodId; label: string; short: string }[] = [
@@ -25,7 +25,6 @@ const BAR_HOVER = "#1757ac";
 const LINE_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"];
 const DAY = 86_400_000;
 
-const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: n % 1 ? 2 : 0, minimumFractionDigits: n % 1 ? 2 : 0 })}`;
 const fmtDate = (d: Date, year = false) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) });
 
 function periodRange(id: PeriodId, now: Date): { from: Date | null; prevFrom: Date | null; prevTo: Date | null; vs: string } {
@@ -53,14 +52,14 @@ function periodRange(id: PeriodId, now: Date): { from: Date | null; prevFrom: Da
 async function fetchCars(from: Date | null, to: Date): Promise<Row[]> {
   const all: Row[] = [];
   for (let start = 0; start < 50_000; start += 1000) {
-    let q = supabaseBrowser().from("parking_records").select("id, booking_site, arrival_at, days, amount_paid")
+    let q = supabaseBrowser().from("parking_records").select("id, booking_site, arrival_at, days")
       .in("status", ["parked", "checked_out"]).lt("arrival_at", to.toISOString());
     if (from) q = q.gte("arrival_at", from.toISOString());
     const { data, error } = await q.order("arrival_at").range(start, start + 999);
     if (error) {
       // before update 17 there is no booking_site column: count every car as not recorded
       if (/booking_site/.test(error.message)) {
-        let q2 = supabaseBrowser().from("parking_records").select("id, arrival_at, days, amount_paid")
+        let q2 = supabaseBrowser().from("parking_records").select("id, arrival_at, days")
           .in("status", ["parked", "checked_out"]).lt("arrival_at", to.toISOString());
         if (from) q2 = q2.gte("arrival_at", from.toISOString());
         const r2 = await q2.order("arrival_at").range(start, start + 999);
@@ -78,19 +77,18 @@ async function fetchCars(from: Date | null, to: Date): Promise<Row[]> {
   return all;
 }
 
-type Group = { name: string; cars: number; collected: number; days: number; last: string | null; prev: number };
+type Group = { name: string; cars: number; days: number; last: string | null; prev: number };
 
 function group(rows: Row[], prevRows: Row[] | null): Group[] {
   const m = new Map<string, Group>();
   const get = (name: string) => {
     let g = m.get(name);
-    if (!g) { g = { name, cars: 0, collected: 0, days: 0, last: null, prev: 0 }; m.set(name, g); }
+    if (!g) { g = { name, cars: 0, days: 0, last: null, prev: 0 }; m.set(name, g); }
     return g;
   };
   for (const r of rows) {
     const g = get(r.booking_site || NOT_RECORDED);
     g.cars++;
-    g.collected += Number(r.amount_paid ?? 0);
     g.days += r.days;
     if (!g.last || r.arrival_at > g.last) g.last = r.arrival_at;
   }
@@ -169,7 +167,7 @@ export default function ReportsPage() {
   const recorded = groups.filter((g) => g.name !== NOT_RECORDED);
   const recordedCars = recorded.reduce((a, g) => a + g.cars, 0);
   const online = recorded.filter((g) => g.name !== FRONT_DESK).reduce((a, g) => a + g.cars, 0);
-  const collected = groups.reduce((a, g) => a + g.collected, 0);
+  const avgStay = total ? rows!.reduce((a, r) => a + r.days, 0) / total : 0;
   const top = recorded[0] ?? null;
   const notRecorded = groups.find((g) => g.name === NOT_RECORDED)?.cars ?? 0;
 
@@ -187,9 +185,9 @@ export default function ReportsPage() {
   }
 
   function downloadCsv() {
-    const head = ["Source", "Cars", "Share %", "Avg stay (days)", "Collected", ...(prevTotal != null ? ["Before"] : []), "Last booking"];
+    const head = ["Source", "Cars", "Share %", "Avg stay (days)", ...(prevTotal != null ? ["Before"] : []), "Last booking"];
     const lines = groups.map((g) => csvRow([g.name, g.cars, total ? Math.round((g.cars * 100) / total) : 0, g.cars ? (g.days / g.cars).toFixed(1) : "",
-      g.collected.toFixed(2), ...(prevTotal != null ? [g.prev] : []), g.last ? new Date(g.last).toLocaleString("en-US") : ""]));
+      ...(prevTotal != null ? [g.prev] : []), g.last ? new Date(g.last).toLocaleString("en-US") : ""]));
     const blob = new Blob([[head.join(","), ...lines].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -236,7 +234,7 @@ export default function ReportsPage() {
               sub={top ? <><b className="text-slate-700">{top.cars} car{top.cars === 1 ? "" : "s"}</b> · {pct(top.cars, total)}% of all</> : "No booking sites recorded yet"} />
             <Tile label="Booked online" value={recordedCars ? `${pct(online, recordedCars)}%` : "–"}
               sub={recordedCars ? `${online} of ${recordedCars} · rest came to the desk` : "No booking sites recorded yet"} />
-            <Tile label="Collected" value={money(collected)} sub="Amount paid on these stays" />
+            <Tile label="Average stay" value={total ? `${avgStay.toFixed(1)} days` : "–"} sub="Per car in this period" />
           </div>
 
           {total === 0 ? (
@@ -265,7 +263,6 @@ export default function ReportsPage() {
                         <th className="text-right">Cars</th>
                         <th className="w-[170px] pl-6 text-left">Share</th>
                         <th className="text-right">Avg stay</th>
-                        <th className="text-right">Collected</th>
                         {prevTotal != null && <th className="text-right" title={range.vs}>Change</th>}
                         <th className="pr-5 text-right">Last booking</th>
                       </tr>
@@ -284,7 +281,6 @@ export default function ReportsPage() {
                             </div>
                           </td>
                           <td className="text-right text-slate-600">{(g.days / g.cars).toFixed(1)} days</td>
-                          <td className="text-right font-semibold">{money(g.collected)}</td>
                           {prevTotal != null && <td className="text-right"><Delta d={g.cars - g.prev} /></td>}
                           <td className="pr-5 text-right text-slate-500">{lastBooking(g.last)}</td>
                         </tr>
@@ -294,7 +290,6 @@ export default function ReportsPage() {
                         <td className="text-right font-extrabold">{total}</td>
                         <td className="pl-6 text-slate-500">100%</td>
                         <td className="text-right text-slate-600">{(rows.reduce((a, r) => a + r.days, 0) / total).toFixed(1)} days</td>
-                        <td className="text-right font-extrabold">{money(collected)}</td>
                         {prevTotal != null && <td className="text-right"><Delta d={total - prevTotal} /></td>}
                         <td className="pr-5" />
                       </tr>
@@ -356,13 +351,13 @@ function Delta({ d }: { d: number }) {
   );
 }
 
-/** Horizontal bars, biggest first. Hover (or tap) a bar for money and average stay. */
+/** Horizontal bars, biggest first. Hover (or tap) a bar for its share and average stay. */
 function Bars({ groups, total }: { groups: Group[]; total: number }) {
   const [hover, setHover] = useState<string | null>(null);
   // more than 8 sources: the smallest fold into "Other"
   const shown: Group[] = groups.length > 9
     ? [...groups.filter((g) => g.name !== NOT_RECORDED).slice(0, 8),
-       groups.filter((g) => g.name !== NOT_RECORDED).slice(8).reduce<Group>((o, g) => ({ ...o, cars: o.cars + g.cars, collected: o.collected + g.collected, days: o.days + g.days }), { name: "Other", cars: 0, collected: 0, days: 0, last: null, prev: 0 }),
+       groups.filter((g) => g.name !== NOT_RECORDED).slice(8).reduce<Group>((o, g) => ({ ...o, cars: o.cars + g.cars, days: o.days + g.days }), { name: "Other", cars: 0, days: 0, last: null, prev: 0 }),
        ...groups.filter((g) => g.name === NOT_RECORDED)]
     : groups;
   const max = Math.max(...shown.map((g) => g.cars), 1);
@@ -386,7 +381,6 @@ function Bars({ groups, total }: { groups: Group[]; total: number }) {
                 <div className="font-bold">{g.name}</div>
                 <div className="mt-1 grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-slate-300">
                   <span>Cars</span><b className="text-right text-white">{g.cars} · {pct(g.cars, total)}%</b>
-                  <span>Collected</span><b className="text-right text-white">{money(g.collected)}</b>
                   <span>Avg stay</span><b className="text-right text-white">{(g.days / g.cars).toFixed(1)} days</b>
                 </div>
               </div>
