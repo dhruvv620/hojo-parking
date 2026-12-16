@@ -18,6 +18,8 @@ type Props = {
   mode?: "datetime" | "date";
   /** Days before this are greyed out. */
   minDate?: Date;
+  /** Days after this are greyed out. */
+  maxDate?: Date;
   /** Custom trigger look. Gets the open state. */
   renderTrigger?: (p: { open: boolean; label: string }) => React.ReactNode;
   triggerClassName?: string;
@@ -28,7 +30,7 @@ type Props = {
   lang?: "en" | "es";
 };
 
-export function DatePicker({ value, onChange, mode = "datetime", minDate, renderTrigger, triggerClassName, ariaLabel, footer, lang = "en" }: Props) {
+export function DatePicker({ value, onChange, mode = "datetime", minDate, maxDate, renderTrigger, triggerClassName, ariaLabel, footer, lang = "en" }: Props) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(() => new Date(value.getFullYear(), value.getMonth(), 1));
   const [focusDay, setFocusDay] = useState(value);
@@ -58,7 +60,8 @@ export function DatePicker({ value, onChange, mode = "datetime", minDate, render
   }, [view]);
 
   const minDay = minDate ? startOfDay(minDate) : null;
-  const isDisabled = (d: Date) => !!minDay && startOfDay(d) < minDay;
+  const maxDay = maxDate ? startOfDay(maxDate) : null;
+  const isDisabled = (d: Date) => (!!minDay && startOfDay(d) < minDay) || (!!maxDay && startOfDay(d) > maxDay);
   const today = new Date();
 
   function pickDay(d: Date) {
