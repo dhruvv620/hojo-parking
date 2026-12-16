@@ -17,7 +17,7 @@ import { SitePicker } from "./SitePicker";
 import { DirectionsButtons } from "@/components/DirectionsButtons";
 import { LANG_KEY, WORDS, startingLang, translateError, type Lang, type Words } from "./i18n";
 
-type Done = { ref: string; lot: LotId | null; fullLot: LotId | null; checkout_at: string; name: string; plate: string; matched: boolean; already: boolean };
+type Done = { reserved: boolean; checkinAt: string | null; ref: string; lot: LotId | null; fullLot: LotId | null; checkout_at: string; name: string; plate: string; matched: boolean; already: boolean };
 
 const ymd = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -182,12 +182,12 @@ export function CheckinForm() {
       setError(translateError(niceError(error.message), lang));
       return;
     }
-    const d = data as { ok: boolean; error?: string; ref: string; lot: LotId | null; full_lot?: LotId | null; checkout_at: string; matched_reservation: boolean; already?: boolean };
+    const d = data as { reserved?: boolean; checkin_at?: string; ok: boolean; error?: string; ref: string; lot: LotId | null; full_lot?: LotId | null; checkout_at: string; matched_reservation: boolean; already?: boolean };
     if (!d?.ok) {
       setError(d?.error ? translateError(d.error, lang) : t.wrong);
       return;
     }
-    setDone({ ref: d.ref, lot: d.lot, fullLot: d.full_lot ?? null, checkout_at: d.checkout_at, name: f.name.trim(), plate: f.plate.trim().toUpperCase(), matched: d.matched_reservation, already: !!d.already });
+    setDone({ reserved: !!d.reserved, checkinAt: d.checkin_at ?? null, ref: d.ref, lot: d.lot, fullLot: d.full_lot ?? null, checkout_at: d.checkout_at, name: f.name.trim(), plate: f.plate.trim().toUpperCase(), matched: d.matched_reservation, already: !!d.already });
     window.scrollTo({ top: 0 });
   }
 
@@ -219,7 +219,12 @@ export function CheckinForm() {
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/30">
               <CircleCheck className="h-8 w-8" />
             </span>
-            <h1 className="mt-4 text-2xl font-bold tracking-tight">{t.allSet(done.name.split(" ")[0])}</h1>
+            <h1 className="mt-4 text-2xl font-bold tracking-tight">{done.reserved ? t.reservedTitle(done.name.split(" ")[0]) : t.allSet(done.name.split(" ")[0])}</h1>
+            {done.reserved && done.checkinAt && (
+              <p className="mx-auto mt-2 max-w-xs rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-800">
+                {t.reservedNote(new Date(done.checkinAt).toLocaleDateString(t.locale, { weekday: "long", month: "short", day: "numeric" }))}
+              </p>
+            )}
             <p className="mt-1 text-slate-600">{(() => { const [a, b, c] = t.registered(done.plate); return <>{a}<b className="font-mono">{b}</b>{c}</>; })()}</p>
           </div>
           <div className="space-y-4 px-6 pb-6">
@@ -412,23 +417,22 @@ export function CheckinForm() {
         <Card n={4} title={t.yourStay}>
           <div className="grid grid-cols-2 gap-2.5">
             {([["in", t.checkinDate, checkin, LogIn], ["out", t.checkoutDate, checkout, LogOut]] as const).map(([k, label, val, Icon]) => {
-              const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+              const earliest = new Date(); earliest.setDate(earliest.getDate() - 60);
+              const latest = new Date(); latest.setDate(latest.getDate() + 365);
               const outMin = new Date(checkin); outMin.setDate(outMin.getDate() + 1);
               return (
                 <div key={k} className="min-w-0">
                   <span className="label">{label} <span className="text-red-500">*</span></span>
                   <DatePicker mode="date" ariaLabel={label} value={val} lang={lang}
-                    minDate={k === "in" ? yesterday : outMin}
-                    maxDate={k === "in" ? new Date() : undefined}
+                    minDate={k === "in" ? earliest : outMin}
+                    maxDate={k === "in" ? latest : undefined}
                     onChange={(d) => {
                       if (k === "in") {
                         setCheckin(d);
                         if (nightsBetween(d, checkout) < 1) { const o = new Date(d); o.setDate(o.getDate() + 1); setCheckout(o); }
                       } else setCheckout(d);
                     }}
-                    footer={(d) => k === "in"
-                      ? <>{t.checkinNote}</>
-                      : <><b className="text-slate-800">{t.days(nightsBetween(checkin, d))}</b> {t.ofParking}</>}
+                    footer={k === "in" ? undefined : (d) => <><b className="text-slate-800">{t.days(nightsBetween(checkin, d))}</b> {t.ofParking}</>}
                     triggerClassName="input flex items-center gap-2 px-3 text-left"
                     renderTrigger={() => (
                       <>
