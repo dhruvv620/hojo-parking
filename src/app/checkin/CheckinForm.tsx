@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowRight, CalendarCheck, CircleAlert, CircleCheck, Hash, LoaderCircle, MapPin, Phone, RectangleHorizontal,
   SquareParking, TriangleAlert, UserRound,
+  LogIn, LogOut,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { HOTEL_NAME } from "@/lib/config";
@@ -52,6 +53,7 @@ export function CheckinForm() {
   const [pick, setPick] = useState<LotId | null>(null);
   const [vehicle, setVehicle] = useState<VehicleType | null>(null);
   const [f, setF] = useState({ name: "", phone: "", plate: "", state: "AZ", make: "", model: "", color: "", confirmation: "", website: "", site: "" });
+  const [checkin, setCheckin] = useState<Date>(() => new Date());
   const [checkout, setCheckout] = useState<Date>(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d; });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +100,8 @@ export function CheckinForm() {
   }, [token]);
 
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
-  const days = daysFromToday(checkout);
+  const nightsBetween = (a: Date, b: Date) => Math.round((startOfDay(b).getTime() - startOfDay(a).getTime()) / 86_400_000);
+  const days = nightsBetween(checkin, checkout);
   // lots this guest may use: allowed for their vehicle, not marked Full by staff,
   // and (Lot 1) not out of spots. Cars & SUVs: Lot 1 / Lot 3; trucks: Lot 2 / Lot 3.
   const options: LotId[] = vehicle
@@ -403,20 +406,45 @@ export function CheckinForm() {
 
         {/* 4. stay */}
         <Card n={4} title={t.yourStay}>
-          <div>
-            <span className="label">{t.checkoutDate} <span className="text-red-500">*</span></span>
-            <DatePicker mode="date" ariaLabel={t.checkoutDate} value={checkout} lang={lang}
-              minDate={(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d; })()}
-              onChange={setCheckout}
-              footer={(d) => { const n = daysFromToday(d); return <><b className="text-slate-800">{t.days(n)}</b> {t.ofParking}</>; }}
-              triggerClassName="input flex items-center gap-2 text-left"
-              renderTrigger={() => (
-                <>
-                  <CalendarCheck className="h-4 w-4 shrink-0 text-slate-400" />
-                  <span className="flex-1 font-semibold">{checkout.toLocaleDateString(t.locale, { weekday: "long", month: "short", day: "numeric" })}</span>
-                  <span className="text-xs font-semibold text-slate-500">{t.days(days)}</span>
-                </>
-              )} />
+          <div className="grid grid-cols-2 gap-2.5">
+            {([["in", t.checkinDate, checkin, LogIn], ["out", t.checkoutDate, checkout, LogOut]] as const).map(([k, label, val, Icon]) => {
+              const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+              const outMin = new Date(checkin); outMin.setDate(outMin.getDate() + 1);
+              return (
+                <div key={k} className="min-w-0">
+                  <span className="label">{label} <span className="text-red-500">*</span></span>
+                  <DatePicker mode="date" ariaLabel={label} value={val} lang={lang}
+                    minDate={k === "in" ? yesterday : outMin}
+                    maxDate={k === "in" ? new Date() : undefined}
+                    onChange={(d) => {
+                      if (k === "in") {
+                        setCheckin(d);
+                        if (nightsBetween(d, checkout) < 1) { const o = new Date(d); o.setDate(o.getDate() + 1); setCheckout(o); }
+                      } else setCheckout(d);
+                    }}
+                    footer={(d) => k === "in"
+                      ? <>{t.checkinNote}</>
+                      : <><b className="text-slate-800">{t.days(nightsBetween(checkin, d))}</b> {t.ofParking}</>}
+                    triggerClassName="input flex items-center gap-2 px-3 text-left"
+                    renderTrigger={() => (
+                      <>
+                        <Icon className="h-4 w-4 shrink-0 text-slate-400" />
+                        <span className="min-w-0 flex-1 truncate font-semibold">
+                          {startOfDay(val).getTime() === startOfDay(new Date()).getTime() ? t.today + ", " : ""}
+                          {val.toLocaleDateString(t.locale, { month: "short", day: "numeric" })}
+                        </span>
+                      </>
+                    )} />
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-2 rounded-xl bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800">
+            <CalendarCheck className="h-4 w-4 shrink-0 text-brand-600" />
+            <span><b>{t.days(days)}</b> {t.ofParking}</span>
+            <span className="ml-auto text-xs text-brand-700/80">
+              {checkin.toLocaleDateString(t.locale, { weekday: "short", month: "short", day: "numeric" })} → {checkout.toLocaleDateString(t.locale, { weekday: "short", month: "short", day: "numeric" })}
+            </span>
           </div>
           {/* spam trap: hidden from people */}
           <input type="text" name="website" tabIndex={-1} autoComplete="off" value={f.website} onChange={(e) => set("website", e.target.value)}
