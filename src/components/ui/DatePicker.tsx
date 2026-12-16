@@ -199,7 +199,7 @@ export function DatePicker({ value, onChange, mode = "datetime", minDate, maxDat
               {footer ? <div className="flex-1 text-xs text-slate-500">{footer(value)}</div> : (
                 <button type="button" className="btn-ghost btn-sm"
                   onClick={() => { const n = new Date(); pickDay(isDisabled(n) ? (minDate ?? n) : n); setView(new Date(n.getFullYear(), n.getMonth(), 1)); }}>
-                  Today
+                  {lang === "es" ? "Hoy" : "Today"}
                 </button>
               )}
               <button type="button" className="btn-primary btn-sm ml-auto" onClick={() => { setOpen(false); btnRef.current?.focus(); }}>
