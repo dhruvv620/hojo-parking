@@ -115,6 +115,7 @@ If you set up the database before an update was released, run the matching file 
 - `supabase/update-15-guest-hotel-lot.sql`: guests with a car or SUV can choose the **Hotel Lot**.
 - `supabase/update-16-truck-models.sql`: a pickup or large van (Tacoma, F-150, Ram, Sprinter...) entered as Car or SUV on the guest form is saved as a **Truck** and goes to Lot 2 (or Lot 3). The model list is in `src/lib/truckModels.ts` and in this file; change both together.
 - `supabase/update-17-booking-sites.sql`: **Where did you book your parking?** on the guest form (required, with suggestions), phone number required on the guest form, **Parking booked on** for staff, and the **Reports → Booking sources** page. A name a guest types shows up as a suggestion for other guests once 2 different guests have used it (or as soon as staff use it). Spelling mistakes can be merged on the Reports page.
+- `supabase/update-18-booking-buttons.sql`: the guest form shows the main booking sites as **buttons** (Rightway Parking, Global Airport Parking, Airport Parking Reservations, Way.com, SpotHero, Front Desk) and the rest under **Somewhere else** with a search. "At the front desk" is renamed **Front Desk** (old cars too). Answers like "Lot 1", "online" or "N/A" are refused. On **Reports**, staff move cars from a wrong name to the right site (or **Unknown**), **Add to list** a new real site, and choose which sites are buttons.
 
 ## Changing the lot size
 

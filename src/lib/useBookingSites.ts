@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "./supabase/client";
 
-export type BookingSite = { name: string; approved: boolean; hidden: boolean; uses: number; people: number };
+export type BookingSite = { name: string; approved: boolean; hidden: boolean; uses: number; people: number; main?: boolean; sort?: number | null };
 
 /** Every booking site name staff have seen, most used first (needs update 17). */
 export function useBookingSites() {

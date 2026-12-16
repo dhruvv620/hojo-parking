@@ -6,6 +6,16 @@ import { Globe, Plus } from "lucide-react";
 /** Same rule as site_key() in the database: only letters and digits, lower case. */
 export const siteKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
+// Same list as is_junk_site() in the database (update 18): answers that are not a booking site.
+const JUNK = new Set(["lot", "lots", "lot1", "lot2", "lot3", "lotone", "lottwo", "lotthree", "online", "onlinebooking", "website", "web", "site",
+  "internet", "app", "theapp", "hotel", "thehotel", "hotels", "parking", "parkinglot", "airport", "na", "none", "no", "nope", "idk",
+  "dontknow", "donotknow", "notsure", "unknown", "nothing", "other", "others", "phone", "call", "calling", "google", "hojo",
+  "howardjohnson", "howardjohnsons", "here", "x", "xx", "xxx", "test", "asdf"]);
+export const isJunkSite = (s: string) => {
+  const k = siteKey(s);
+  return k.length < 2 || /^[0-9]+$/.test(k) || JUNK.has(k);
+};
+
 type Props = {
   label: string;
   value: string;
@@ -18,6 +28,9 @@ type Props = {
   hint?: string;
   words?: { mostUsed: string; use: (typed: string) => string };
   id?: string;
+  /** Called when a name is chosen from the list (not on every key). */
+  onPick?: (name: string) => void;
+  autoFocus?: boolean;
 };
 
 /**
@@ -25,7 +38,7 @@ type Props = {
  * typing "rig" offers "Rightway Parking". Tapping the empty box shows the
  * most used ones. Whatever is typed can also be kept as it is.
  */
-export function SiteInput({ label, value, onChange, sites, placeholder, required, error, hint, words, id: givenId, }: Props) {
+export function SiteInput({ label, value, onChange, sites, placeholder, required, error, hint, words, id: givenId, onPick, autoFocus }: Props) {
   const autoId = useId();
   const id = givenId ?? autoId;
   const [open, setOpen] = useState(false);
@@ -48,6 +61,7 @@ export function SiteInput({ label, value, onChange, sites, placeholder, required
   function pick(name: string) {
     onChange(name);
     setOpen(false);
+    onPick?.(name);
   }
 
   function keyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -70,12 +84,12 @@ export function SiteInput({ label, value, onChange, sites, placeholder, required
       <label htmlFor={id} className="label">{label} {required && <span className="text-red-500">*</span>}</label>
       <div className="relative">
         <Globe className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${open ? "text-brand-600" : "text-slate-400"}`} />
-        <input id={id} ref={inputRef} value={value} placeholder={placeholder} autoComplete="off" role="combobox"
+        <input id={id} ref={inputRef} value={value} placeholder={placeholder} autoComplete="off" role="combobox" autoFocus={autoFocus}
           aria-expanded={show} aria-controls={`${id}-list`} aria-autocomplete="list"
           onChange={(e) => { onChange(e.target.value); setOpen(true); setActive(0); }}
           onFocus={() => { setOpen(true); setActive(0); }}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
-          onKeyDown={keyDown}
+          onKeyDown={(e) => { if (e.key === "Enter" && !show && typed && onPick) { e.preventDefault(); onPick(typed); return; } keyDown(e); }}
           className={`input pl-9 ${error ? "!border-red-400" : ""}`} />
       </div>
       {show && (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChartColumn, ChevronDown, ChevronUp, Download, GitMerge, LoaderCircle, Minus } from "lucide-react";
+import { ChartColumn, ChevronDown, ChevronUp, Download, GitMerge, LayoutGrid, LoaderCircle, Minus } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { csvRow } from "@/lib/csv";
 import { useBookingSites, type BookingSite } from "@/lib/useBookingSites";
@@ -19,7 +19,8 @@ const PERIODS: { id: PeriodId; label: string; short: string }[] = [
   { id: "all", label: "All time", short: "All" },
 ];
 const NOT_RECORDED = "Not recorded";
-const FRONT_DESK = "At the front desk";
+const FRONT_DESK = "Front Desk";
+const UNKNOWN = "Unknown";
 const BAR = "#257de0";
 const BAR_HOVER = "#1757ac";
 const LINE_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"];
@@ -166,22 +167,34 @@ export default function ReportsPage() {
   const prevTotal = prevRows?.length ?? null;
   const recorded = groups.filter((g) => g.name !== NOT_RECORDED);
   const recordedCars = recorded.reduce((a, g) => a + g.cars, 0);
-  const online = recorded.filter((g) => g.name !== FRONT_DESK).reduce((a, g) => a + g.cars, 0);
+  const online = recorded.filter((g) => g.name !== FRONT_DESK && g.name !== "At the front desk" && g.name !== UNKNOWN).reduce((a, g) => a + g.cars, 0);
   const avgStay = total ? rows!.reduce((a, r) => a + r.days, 0) / total : 0;
   const top = recorded[0] ?? null;
   const notRecorded = groups.find((g) => g.name === NOT_RECORDED)?.cars ?? 0;
 
+  // real sites staff can move cars to (Unknown last)
+  const targets = sites.rows.filter((o) => o.approved && !o.hidden).map((o) => o.name).sort((a, b) => a.localeCompare(b));
   const review = sites.rows
     .filter((s) => !s.approved && !s.hidden && s.uses > 0)
     .map((s) => ({ ...s, like: lookalike(s.name, sites.rows.filter((o) => o.approved && !o.hidden && o.name !== s.name)) }));
+  // guest form buttons: the chosen ones in their order, then the rest A-Z
+  const hasMain = sites.rows.some((o) => o.main !== undefined);
+  const buttonRows = sites.rows
+    .filter((o) => o.approved && !o.hidden && siteKey(o.name) !== "unknown")
+    .sort((a, b) => Number(!!b.main) - Number(!!a.main) || (a.sort ?? 999) - (b.sort ?? 999) || a.name.localeCompare(b.name));
+  const [moveTo, setMoveTo] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
 
-  async function manage(action: "keep" | "hide" | "merge", name: string, into?: string) {
+  async function manage(action: "keep" | "merge" | "main_on" | "main_off", name: string, into?: string) {
+    setBusy(name);
     const { data, error } = await supabaseBrowser().rpc("manage_booking_site", { p_action: action, p_name: name, p_into: into ?? null });
+    setBusy(null);
     const res = data as { ok: boolean; error?: string } | null;
     if (error || !res?.ok) { push(error?.message ?? res?.error ?? "Could not save.", "error"); return; }
-    push(action === "merge" ? `Merged into ${into}.` : action === "keep" ? `"${name}" kept.` : `"${name}" hidden from suggestions.`);
+    push(action === "merge" ? `Cars moved to ${into}.` : action === "keep" ? `"${name}" added to the list.`
+      : action === "main_on" ? `"${name}" is now a button on the guest form.` : `"${name}" moved to the guest form search.`);
     await sites.reload();
-    load();
+    if (action === "merge") load();
   }
 
   function downloadCsv() {
@@ -306,7 +319,7 @@ export default function ReportsPage() {
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><GitMerge className="h-4 w-4" /></span>
                 <div className="text-sm">
                   <b>New names typed by guests</b>
-                  <div className="text-slate-600">Merge spelling mistakes so the counts stay right. Hidden names stop showing as suggestions.</div>
+                  <div className="text-slate-600">Move each one to the right site so the counts stay right. If you can&rsquo;t tell, move it to Unknown. &ldquo;Add to list&rdquo; makes it a real site guests can search for.</div>
                 </div>
               </div>
               <ul className="mt-3 space-y-2">
@@ -316,12 +329,48 @@ export default function ReportsPage() {
                       <b>&ldquo;{s.name}&rdquo;</b> <span className="text-slate-500">· {s.uses} car{s.uses === 1 ? "" : "s"}</span>
                       {s.like && <span className="text-slate-600"> · looks like <b>{s.like}</b></span>}
                     </span>
-                    {s.like && <button className="btn-primary h-8 px-3 text-xs" onClick={() => manage("merge", s.name, s.like!)}>Merge into {s.like}</button>}
-                    <button className="btn-secondary h-8 px-3 text-xs" onClick={() => manage("keep", s.name)}>Keep</button>
-                    <button className="btn-ghost h-8 px-3 text-xs" onClick={() => manage("hide", s.name)}>Hide</button>
+                    {s.like && <button disabled={busy === s.name} className="btn-primary h-8 px-3 text-xs" onClick={() => manage("merge", s.name, s.like!)}>Move to {s.like}</button>}
+                    <span className="flex items-center gap-1.5">
+                      <select aria-label={`Move cars from ${s.name} to`} value={moveTo[s.name] ?? ""} onChange={(e) => setMoveTo((m) => ({ ...m, [s.name]: e.target.value }))}
+                        className="input h-8 w-auto py-0 pl-2.5 pr-8 text-xs">
+                        <option value="">Move cars to&hellip;</option>
+                        {targets.filter((n) => siteKey(n) !== "unknown").map((n) => <option key={n} value={n}>{n}</option>)}
+                        <option value={UNKNOWN}>Unknown (can&rsquo;t tell)</option>
+                      </select>
+                      {moveTo[s.name] && <button disabled={busy === s.name} className="btn-primary h-8 px-3 text-xs" onClick={() => manage("merge", s.name, moveTo[s.name])}>Move</button>}
+                    </span>
+                    <button disabled={busy === s.name} className="btn-secondary h-8 px-3 text-xs" onClick={() => manage("keep", s.name)}>Add to list</button>
                   </li>
                 ))}
               </ul>
+            </section>
+          )}
+
+          {hasMain && buttonRows.length > 0 && (
+            <section className="card p-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><LayoutGrid className="h-4 w-4" /></span>
+                <div className="text-sm">
+                  <b>Guest form buttons</b>
+                  <div className="text-slate-500">Sites switched on show as a button on the guest form, in this order. The rest are under &ldquo;Somewhere else&rdquo;.</div>
+                </div>
+              </div>
+              <ul className="mt-3 grid gap-x-6 sm:grid-cols-2">
+                {buttonRows.map((o) => (
+                  <li key={o.name} className="flex items-center justify-between gap-3 border-b border-slate-100 py-2 text-sm">
+                    <span className="min-w-0">
+                      <span className={o.main ? "font-semibold" : "text-slate-600"}>{o.name}</span>
+                      <span className="text-slate-400"> · {o.uses} car{o.uses === 1 ? "" : "s"}</span>
+                    </span>
+                    <button type="button" role="switch" aria-checked={!!o.main} aria-label={`Show ${o.name} as a main button`} disabled={busy === o.name}
+                      onClick={() => manage(o.main ? "main_off" : "main_on", o.name)}
+                      className={`relative h-6 w-10 shrink-0 rounded-full transition ${o.main ? "bg-brand-600" : "bg-slate-300"}`}>
+                      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${o.main ? "left-[18px]" : "left-0.5"}`} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-slate-500">{buttonRows.filter((o) => o.main).length} buttons now. Six fit nicely on a phone; a new button goes to the end.</p>
             </section>
           )}
         </>
