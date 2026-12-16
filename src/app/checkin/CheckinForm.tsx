@@ -11,7 +11,8 @@ import { HOTEL_NAME } from "@/lib/config";
 import { LOTS, VEHICLES, lotById, lotFits, suggestLot, type LotId, type VehicleType } from "@/lib/lots";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { truckKind, type TruckKind } from "@/lib/truckModels";
-import { SiteInput } from "@/components/SiteInput";
+import { isJunkSite, siteKey } from "@/components/SiteInput";
+import { SitePicker } from "./SitePicker";
 import { DirectionsButtons } from "@/components/DirectionsButtons";
 import { LANG_KEY, WORDS, startingLang, translateError, type Lang, type Words } from "./i18n";
 
@@ -39,6 +40,9 @@ function guestPic(id: LotId) {
 }
 
 /** Public form guests open by scanning the QR sign at the front desk. */
+/** The guest form buttons if the database can't say (before update 18). */
+const DEFAULT_MAIN = ["Rightway Parking", "Global Airport Parking", "Airport Parking Reservations", "Way.com", "SpotHero", "Front Desk"];
+
 export function CheckinForm() {
   const token = useSearchParams().get("k") ?? "";
   const [status, setStatus] = useState<"loading" | "invalid" | "ready">("loading");
@@ -55,7 +59,7 @@ export function CheckinForm() {
   const [done, setDone] = useState<Done | null>(null);
   // set when the make/model is a pickup or large van and we switched them to Truck
   const [switched, setSwitched] = useState<{ name: string; kind: TruckKind; lotChanged: boolean } | null>(null);
-  const [sites, setSites] = useState<string[]>([]);
+  const [sites, setSites] = useState<{ main: string[]; more: string[] }>({ main: DEFAULT_MAIN, more: [] });
   const [lang, setLangState] = useState<Lang>("en");
   const t = WORDS[lang];
 
@@ -77,9 +81,19 @@ export function CheckinForm() {
         setStatus("ready");
       }
     });
-    // booking sites to suggest (works without update 17: just no suggestions)
+    // booking sites: buttons (main) and the rest for the search.
+    // Before update 18 the database sent one list, so the buttons are the usual 6.
     supabaseBrowser().rpc("guest_booking_sites", { p_token: token }).then(({ data }: { data: unknown }) => {
-      if (Array.isArray(data)) setSites(data.filter((x): x is string => typeof x === "string"));
+      const names = (x: unknown) => (Array.isArray(x) ? x.filter((n): n is string => typeof n === "string") : []);
+      if (Array.isArray(data)) {
+        const all = names(data);
+        const mainKeys = new Set(DEFAULT_MAIN.map(siteKey));
+        setSites({ main: DEFAULT_MAIN, more: all.filter((n) => !mainKeys.has(siteKey(n)) && siteKey(n) !== "atthefrontdesk") });
+      } else if (data && typeof data === "object") {
+        const d = data as { main?: unknown; more?: unknown };
+        const main = names(d.main);
+        setSites({ main: main.length ? main : DEFAULT_MAIN, more: names(d.more) });
+      }
     });
   }, [token]);
 
@@ -115,7 +129,7 @@ export function CheckinForm() {
     vehicle: !vehicle,
     name: f.name.trim().length < 2,
     phone: f.phone.replace(/\D/g, "").length < 7,
-    site: !f.site.trim(),
+    site: !f.site.trim() || isJunkSite(f.site),
     plate: f.plate.trim().length < 2,
     make: !f.make.trim(),
     model: !f.model.trim(),
@@ -411,8 +425,9 @@ export function CheckinForm() {
 
         {/* 5. where they booked the parking */}
         <Card n={5} title={t.parkingBooking} missing={tried && missing.site}>
-          <SiteInput id="booking-site" label={t.whereBooked} required value={f.site} onChange={(v) => set("site", v.slice(0, 60))} sites={sites}
-            placeholder={t.sitePlaceholder} words={t.siteWords} error={tried && missing.site ? t.enterSite : undefined} />
+          <SitePicker main={sites.main} more={sites.more} value={f.site} onChange={(v) => set("site", v)}
+            words={{ ...t, show: (n) => (siteKey(n) === "frontdesk" ? t.frontDesk : n) }}
+            error={tried && missing.site ? (f.site.trim() ? t.siteJunk : t.enterSite) : undefined} />
           <Input id="booked-online-confirmation-" label={t.confirmation} icon={<Hash />} value={f.confirmation} mono
             onChange={(v) => set("confirmation", v)} autoComplete="off" placeholder={t.optional} />
         </Card>
