@@ -194,6 +194,8 @@ const ES_ERRORS: Record<string, string> = {
   "Please write the name of the website or company where you booked, for example Rightway Parking.": "Por favor, escriba el nombre del sitio web o la empresa donde reservó, por ejemplo Rightway Parking.",
   "Please enter your license plate (letters and numbers only).": "Por favor, escriba su placa (solo letras y números).",
   "Please pick a check-out date after today (up to 60 days).": "Por favor, elija una fecha de salida después de hoy (hasta 60 días).",
+  "Please pick a check-out date after your check-in date (up to 60 days).": "Por favor, elija una fecha de salida después de su fecha de entrada (hasta 60 días).",
+  "Please pick today as your check-in date (or yesterday if you arrived after midnight).": "Por favor, elija hoy como fecha de entrada (o ayer si llegó después de medianoche).",
   "The check-in form is busy. Please wait a few minutes or ask the front desk.": "El formulario está ocupado. Por favor, espere unos minutos o pregunte en la recepción.",
   "This check-in link is no longer valid. Please ask the front desk.": "Este enlace de registro ya no es válido. Por favor, pregunte en la recepción.",
   "Too many tries from this phone. Please wait a few minutes or ask the front desk.": "Demasiados intentos desde este teléfono. Por favor, espere unos minutos o pregunte en la recepción.",

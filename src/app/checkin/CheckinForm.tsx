@@ -163,7 +163,11 @@ export function CheckinForm() {
       p_website: f.website,
       p_booking_site: f.site.trim(),
     };
-    let { data, error } = await supabaseBrowser().rpc("guest_check_in", { ...args, p_lot: lot?.id ?? null });
+    let { data, error } = await supabaseBrowser().rpc("guest_check_in", { ...args, p_lot: lot?.id ?? null, p_checkin_date: ymd(checkin) });
+    // older database (before update 19): send without the check-in date
+    if (error && /p_checkin_date|function|schema cache/i.test(error.message)) {
+      ({ data, error } = await supabaseBrowser().rpc("guest_check_in", { ...args, p_lot: lot?.id ?? null }));
+    }
     // older database (before update 17 / 11): send without the new fields
     if (error && /p_booking_site|p_lot|function|schema cache/i.test(error.message)) {
       const { p_booking_site: _site, ...older } = args;
@@ -439,10 +443,10 @@ export function CheckinForm() {
               );
             })}
           </div>
-          <div className="flex items-center gap-2 rounded-xl bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800">
             <CalendarCheck className="h-4 w-4 shrink-0 text-brand-600" />
             <span><b>{t.days(days)}</b> {t.ofParking}</span>
-            <span className="ml-auto text-xs text-brand-700/80">
+            <span className="ml-auto whitespace-nowrap text-xs text-brand-700/80">
               {checkin.toLocaleDateString(t.locale, { weekday: "short", month: "short", day: "numeric" })} → {checkout.toLocaleDateString(t.locale, { weekday: "short", month: "short", day: "numeric" })}
             </span>
           </div>
