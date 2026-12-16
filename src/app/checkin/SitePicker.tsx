@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Search } from "lucide-react";
+import { Check, Mail, Search } from "lucide-react";
 import { SiteInput, siteKey } from "@/components/SiteInput";
 
 type Words = {
@@ -9,6 +9,8 @@ type Words = {
   somewhereElse: string;
   change: string;
   searchSites: string;
+  siteHint: string;
+  sitePlaceholder: string;
   siteWords: { mostUsed: string; use: (t: string) => string };
   /** How a saved name is shown to the guest (Front Desk is "Recepción" in Spanish). */
   show: (name: string) => string;
@@ -34,6 +36,7 @@ export function SitePicker({ main, more, value, onChange, words: w, error }: {
   return (
     <div>
       <div className="label">{w.whereBooked} <span className="text-red-500">*</span></div>
+      <p className="-mt-0.5 mb-2.5 flex items-start gap-1.5 text-xs text-slate-500"><Mail className="mt-px h-3.5 w-3.5 shrink-0" />{w.siteHint}</p>
       <div role="radiogroup" aria-label={w.whereBooked} className="grid grid-cols-2 gap-2">
         {main.map((m) => {
           const on = !searching && siteKey(m) === k;
@@ -61,7 +64,7 @@ export function SitePicker({ main, more, value, onChange, words: w, error }: {
       </div>
       {searching && (
         <div className="mt-3">
-          <SiteInput id="booking-site" label={w.searchSites} value={value} onChange={(v) => onChange(v.slice(0, 60))} sites={more}
+          <SiteInput id="booking-site" label={w.searchSites} value={value} onChange={(v) => onChange(v.slice(0, 60))} sites={more} placeholder={w.sitePlaceholder}
             words={w.siteWords} autoFocus onPick={(n) => { onChange(n); setSearching(false); }} />
         </div>
       )}
