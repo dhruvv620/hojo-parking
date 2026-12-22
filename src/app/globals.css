@@ -382,6 +382,8 @@ body {
    ===================================================================== */
 @media screen {
   html[data-theme="dark"] {
+    --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05; --viz-5: #e24d8b; --viz-6: #0aac23; --viz-7: #9887ef;
+    --viz-none: #64748b; --viz-soft: #2f5380; --viz-rest: #334155; --viz-surface: var(--surface);
     color-scheme: dark;
     --surface: #121b2d;
     --color-brand-50: color-mix(in srgb, #3b6ef5 13%, #121b2d);
@@ -557,4 +559,10 @@ body {
 }
 .undo-timer {
   animation: undo-shrink linear forwards;
+}
+
+/* Chart colours (Reports). One slot per booking site, checked for colour-blind safety in this order. */
+:root {
+  --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894; --viz-4: #f2a600; --viz-5: #ee7fac; --viz-6: #008a17; --viz-7: #6a4ce2;
+  --viz-none: #94a3b8; --viz-soft: #a9c8f0; --viz-rest: #dbe3ee; --viz-surface: #fff;
 }
