@@ -7,8 +7,12 @@ import { csvRow } from "@/lib/csv";
 import { useBookingSites, type BookingSite } from "@/lib/useBookingSites";
 import { siteKey } from "@/components/SiteInput";
 import { useToast } from "@/components/Toast";
+import { LOT_CAPACITY } from "@/lib/config";
+import { analyse, siteColors, type Analysis, type LiveRow } from "@/lib/forecast";
+import { Forecast, Trends } from "./Growth";
 
-type Row = { id: string; booking_site: string | null; arrival_at: string; days: number };
+type Row = { id: string; booking_site: string | null; arrival_at: string; days: number; lot?: string | null; location?: string | null };
+type TabId = "overview" | "trends" | "forecast";
 type PeriodId = "7d" | "30d" | "month" | "year" | "all";
 
 const PERIODS: { id: PeriodId; label: string; short: string }[] = [
@@ -23,7 +27,6 @@ const FRONT_DESK = "Front Desk";
 const UNKNOWN = "Unknown";
 const BAR = "#257de0";
 const BAR_HOVER = "#1757ac";
-const LINE_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"];
 const DAY = 86_400_000;
 
 const fmtDate = (d: Date, year = false) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) });
@@ -53,17 +56,17 @@ function periodRange(id: PeriodId, now: Date): { from: Date | null; prevFrom: Da
 async function fetchCars(from: Date | null, to: Date): Promise<Row[]> {
   const all: Row[] = [];
   for (let start = 0; start < 50_000; start += 1000) {
-    let q = supabaseBrowser().from("parking_records").select("id, booking_site, arrival_at, days")
+    let q = supabaseBrowser().from("parking_records").select("id, booking_site, arrival_at, days, lot, location")
       .in("status", ["parked", "checked_out"]).lt("arrival_at", to.toISOString());
     if (from) q = q.gte("arrival_at", from.toISOString());
-    const { data, error } = await q.order("arrival_at").range(start, start + 999);
+    const { data, error } = await q.order("arrival_at").order("id").range(start, start + 999);
     if (error) {
       // before update 17 there is no booking_site column: count every car as not recorded
       if (/booking_site/.test(error.message)) {
-        let q2 = supabaseBrowser().from("parking_records").select("id, arrival_at, days")
+        let q2 = supabaseBrowser().from("parking_records").select("id, arrival_at, days, lot, location")
           .in("status", ["parked", "checked_out"]).lt("arrival_at", to.toISOString());
         if (from) q2 = q2.gte("arrival_at", from.toISOString());
-        const r2 = await q2.order("arrival_at").range(start, start + 999);
+        const r2 = await q2.order("arrival_at").order("id").range(start, start + 999);
         if (r2.error) throw new Error(r2.error.message);
         const rows = ((r2.data ?? []) as Omit<Row, "booking_site">[]).map((r) => ({ ...r, booking_site: null }));
         all.push(...rows);
@@ -76,6 +79,18 @@ async function fetchCars(from: Date | null, to: Date): Promise<Row[]> {
     if (!data || data.length < 1000) break;
   }
   return all;
+}
+
+/** Cars here now and reservations, for the Lot 1 forecast. */
+async function fetchLive(): Promise<LiveRow[]> {
+  const all: LiveRow[] = [];
+  for (let start = 0; ; start += 1000) {
+    const { data, error } = await supabaseBrowser().from("parking_records").select("id, status, arrival_at, checkout_at, location, lot")
+      .in("status", ["parked", "reserved"]).gte("checkout_at", new Date().toISOString()).order("arrival_at").order("id").range(start, start + 999);
+    if (error) throw new Error(error.message);
+    all.push(...((data ?? []) as LiveRow[]));
+    if (!data || data.length < 1000) return all;
+  }
 }
 
 type Group = { name: string; cars: number; days: number; last: string | null; prev: number };
@@ -140,6 +155,21 @@ export default function ReportsPage() {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
   const sites = useBookingSites();
+  const [tab, setTab] = useState<TabId>("overview");
+  const [growth, setGrowth] = useState<Analysis | null>(null);
+  const [growthError, setGrowthError] = useState<string | null>(null);
+
+  // Trends and Forecast read every car once, the first time one of them is opened (and again after names are moved)
+  useEffect(() => {
+    if (tab === "overview" || growth) return;
+    let gone = false;
+    setGrowthError(null);
+    const n = new Date();
+    Promise.all([fetchCars(null, n), fetchLive()])
+      .then(([all, live]) => { if (!gone) setGrowth(analyse(all, live, n.getTime(), LOT_CAPACITY)); })
+      .catch((e) => { if (!gone) setGrowthError(e instanceof Error ? e.message : String(e)); });
+    return () => { gone = true; };
+  }, [tab, growth]);
 
   const range = useMemo(() => periodRange(period, now), [period, now]);
 
@@ -194,7 +224,7 @@ export default function ReportsPage() {
     push(action === "merge" ? `Cars moved to ${into}.` : action === "keep" ? `"${name}" added to the list.`
       : action === "main_on" ? `"${name}" is now a button on the guest form.` : `"${name}" moved to the guest form search.`);
     await sites.reload();
-    if (action === "merge") load();
+    if (action === "merge") { setGrowth(null); load(); }
   }
 
   function downloadCsv() {
@@ -214,11 +244,27 @@ export default function ReportsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-slate-400"><ChartColumn className="h-4 w-4" /><span className="text-[11px] font-extrabold uppercase tracking-wider">Reports</span></div>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight">Booking sources</h1>
-          <p className="text-sm text-slate-500">Where guests booked their parking. Counts every car checked in during the period.</p>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight">{tab === "overview" ? "Booking sources" : tab === "trends" ? "Trends" : "Forecast"}</h1>
+          <p className="text-sm text-slate-500">{tab === "overview" ? "Where guests booked their parking. Counts every car checked in during the period."
+            : tab === "trends" ? "How parking is growing, month by month." : "What to expect next, based on your past cars and reservations."}</p>
         </div>
-        <button className="btn-secondary" onClick={downloadCsv} disabled={!rows || !total}><Download /> Download CSV</button>
+        {tab === "overview" && <button className="btn-secondary" onClick={downloadCsv} disabled={!rows || !total}><Download /> Download CSV</button>}
       </div>
+
+      <div className="flex gap-6 border-b border-slate-200" role="tablist" aria-label="Report">
+        {(["overview", "trends", "forecast"] as const).map((id) => (
+          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+            className={`-mb-px border-b-2 px-1 pb-2.5 text-sm font-bold capitalize transition ${tab === id ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-900"}`}>{id}</button>
+        ))}
+      </div>
+
+      {tab !== "overview" && (growthError ? (
+        <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">Could not load the numbers: {growthError}</p>
+      ) : !growth ? (
+        <div className="flex justify-center py-24"><LoaderCircle className="h-6 w-6 animate-spin text-slate-400" /></div>
+      ) : tab === "trends" ? <Trends a={growth} /> : <Forecast a={growth} />)}
+
+      {tab === "overview" && <>
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex gap-0.5 rounded-xl bg-slate-200/70 p-1" role="radiogroup" aria-label="Time period">
@@ -375,6 +421,7 @@ export default function ReportsPage() {
           )}
         </>
       )}
+      </>}
     </div>
   );
 }
@@ -453,10 +500,11 @@ function Weeks({ rows, now }: { rows: Row[]; now: Date }) {
   if (topNames.length === 0) {
     return <div className="flex h-[230px] items-center justify-center text-center text-sm text-slate-500">No booking sites recorded in the last 8 weeks yet.</div>;
   }
-  const series = topNames.map((n, i) => {
+  const colors = siteColors(topNames); // same colour per site as on Trends
+  const series = topNames.map((n) => {
     const v = Array(8).fill(0) as number[];
     for (const r of rows) if (r.booking_site === n) v[week(r.arrival_at)]++;
-    return { n, c: LINE_COLORS[i], v };
+    return { n, c: colors.get(n)!, v };
   });
   const mx = Math.max(4, ...series.flatMap((s) => s.v));
   const step = Math.ceil(mx / 4);
@@ -487,9 +535,9 @@ function Weeks({ rows, now }: { rows: Row[]; now: Date }) {
         {at != null && <line x1={x(at)} x2={x(at)} y1={pt} y2={H - pb} stroke="currentColor" strokeDasharray="3 3" />}
         {series.map((s) => (
           <g key={s.n}>
-            <polyline fill="none" stroke={s.c} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" points={s.v.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
-            <circle cx={x(7)} cy={y(s.v[7])} r={3} fill={s.c} />
-            {at != null && <circle cx={x(at)} cy={y(s.v[at])} r={4.5} fill={s.c} stroke="white" strokeWidth={2} />}
+            <polyline fill="none" style={{ stroke: s.c }} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" points={s.v.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
+            <circle cx={x(7)} cy={y(s.v[7])} r={3} style={{ fill: s.c }} />
+            {at != null && <circle cx={x(at)} cy={y(s.v[at])} r={4.5} style={{ fill: s.c }} stroke="white" strokeWidth={2} />}
           </g>
         ))}
         {ends.map((e) => (

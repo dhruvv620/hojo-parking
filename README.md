@@ -119,6 +119,8 @@ If you set up the database before an update was released, run the matching file 
 - `supabase/update-19-checkin-date.sql`: the guest form asks for a **check-in** date (today, or yesterday if the guest arrived after midnight) next to the check-out date. Days count from the check-in day. Future check-in days are refused so the form can't be filled in before arriving.
 - `supabase/update-20-any-checkin-date.sql`: the check-in date can be **any day** (up to 60 days back or a year ahead). A past day backfills the stay. A future day is saved as a **reservation** (no spot used); when that car arrives and fills in the form again with the same plate, the reservation becomes the parked car.
 
+**Reports → Trends and Forecast** need no database update. The maths is in `src/lib/forecast.ts`: this month uses the usual cars per weekday from the last 8 weeks (needs 2 weeks of cars), and the next 3 months follow the growth of the last 6 full months (needs 3 full months). Until then the page says "Not enough history yet".
+
 ## Changing the lot size
 
 If the lot ever holds a different number of cars, change `67` in both:
