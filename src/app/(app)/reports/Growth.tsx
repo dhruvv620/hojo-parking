@@ -147,7 +147,7 @@ export function Forecast({ a }: { a: Analysis }) {
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-[1.75fr_1fr]">
-        <Card title="Lot 1, next 14 days" sub="Cars expected in the lot each evening, so you know when it could fill up">
+        <Card title="Lot 1, next 14 days" sub="Cars expected in the lot each evening, so you know when it could fill up. Flagged cars count until you check them out">
           <Legend items={[{ name: "Here now or reserved", color: "var(--viz-1)" }, ...(a.enoughDays ? [{ name: "Expected new cars", color: "var(--viz-soft)" }] : [])]} />
           <LotDays a={a} />
           {!a.enoughDays && <p className="mt-2 text-xs text-slate-500">Expected new cars are added once there are 2 weeks of cars to learn from.</p>}

@@ -7,17 +7,17 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { CarForm } from "@/components/CarForm";
 import { useParking } from "@/lib/useParking";
 import { useRun, useToast } from "@/components/Toast";
-import { carLabel, liveStatus, pinsOf, type LiveStatus, type ParkingRecord } from "@/lib/types";
+import { activeFlag, carLabel, liveStatus, overBy, pinsOf, UNREGISTERED_NAME, type LiveStatus, type ParkingRecord } from "@/lib/types";
 import { fmtDateTime, fmtDuration } from "@/lib/time";
 import { useConfirm } from "@/components/ui/Confirm";
 import { usePin } from "@/components/ui/Pin";
 import { Menu } from "@/components/ui/Dropdown";
-import { Avatar, EmptyState, LotChip, Plate, VehicleIcon } from "@/components/ui/bits";
+import { Avatar, EmptyState, FlagChip, LotChip, Plate, VehicleIcon } from "@/components/ui/bits";
 import { recordLot } from "@/lib/lots";
 import { StayHistory } from "@/components/StayHistory";
 import { UpdateStayDialog } from "@/components/UpdateStayDialog";
-import { ArrowLeft, CalendarRange, CalendarX2, Clock, Ellipsis, Globe, LogIn, LogOut, Receipt, SearchX, Trash2, Undo2 } from "lucide-react";
-import { cancelReservation, checkOutNow, deleteRecord, markArrived, restoreReservation, undoTo } from "@/lib/actions";
+import { ArrowLeft, CalendarRange, CalendarX2, CircleHelp, Clock, Ellipsis, Flag, FlagOff, Globe, LogIn, LogOut, Receipt, SearchX, Trash2, Undo2 } from "lucide-react";
+import { cancelReservation, checkOutNow, daysToCatchUp, deleteRecord, flagOverstayed, markArrived, removeFlag, restoreReservation, undoTo } from "@/lib/actions";
 
 const STATUS: Record<LiveStatus, { text: string; cls: string; dot: string }> = {
   upcoming: { text: "Upcoming reservation", cls: "bg-violet-50 text-violet-700", dot: "bg-violet-500" },
@@ -77,9 +77,10 @@ export default function EditCarPage() {
 
   const s = liveStatus(record, lot.now);
   const r = record;
+  const flag = activeFlag(record);
 
   async function checkout() {
-    if (await confirm({ title: `Check out ${r.guest_name}?`, message: "The spot frees up right away.", confirmText: "Check out", icon: "checkout" }))
+    if (await confirm({ title: `Check out ${flag === "unregistered" ? r.license_plate : r.guest_name}?`, message: "The spot frees up right away.", confirmText: "Check out", icon: "checkout" }))
       act(checkOutNow(r), "Checked out. Spot is free.", true);
   }
   async function cancel() {
@@ -107,13 +108,14 @@ export default function EditCarPage() {
       {/* Header card */}
       <div className="card mt-3 overflow-hidden">
         <div className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
-          <Avatar name={record.guest_name} size="lg" tone={s === "upcoming" ? "violet" : s === "parked" ? "brand" : "slate"} />
+          <Avatar name={record.guest_name} size="lg" tone={flag ? (flag === "overstayed" ? "red" : "violet") : s === "upcoming" ? "violet" : s === "parked" ? "brand" : "slate"} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-2xl font-bold tracking-tight">{record.guest_name}</h1>
               <span className={`chip ${STATUS[s].cls}`}>
                 <span className={`h-1.5 w-1.5 rounded-full ${STATUS[s].dot}`} /> {STATUS[s].text}
               </span>
+              {record.guest_name !== UNREGISTERED_NAME || flag !== "unregistered" ? <FlagChip flag={record.flag} /> : null}
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
               <Plate plate={record.license_plate} state={record.plate_state} />
@@ -134,6 +136,7 @@ export default function EditCarPage() {
           </div>
           <Link href={`/cars/${record.id}/receipt`} className="btn-secondary"><Receipt /> Receipt</Link>
           <Menu label="More" triggerClassName="btn-secondary btn-icon" items={[
+            { label: "Remove overstayed flag", icon: <FlagOff />, hidden: flag !== "overstayed", onSelect: () => act(removeFlag(r), "Flag removed. The car no longer counts.", true) },
             { label: "Delete record", icon: <Trash2 />, danger: true, onSelect: remove },
           ]}>
             <Ellipsis />
@@ -152,7 +155,25 @@ export default function EditCarPage() {
               </button>
             </>
           )}
-          {s === "parked" && (
+          {flag === "overstayed" && (
+            <>
+              <span className="mr-auto flex items-center gap-1.5 text-sm text-slate-600">
+                <Flag className="h-4 w-4 text-red-600" /> Was due {fmtDateTime(record.checkout_at)}
+                <b className="text-red-700">· {overBy(record, lot.now)}</b>
+              </span>
+              <button className="btn-secondary" onClick={checkout}><LogOut /> Check out now</button>
+              <button className="btn-primary" onClick={() => setStayDialog(daysToCatchUp(record))}><CalendarRange /> Extend stay</button>
+            </>
+          )}
+          {flag === "unregistered" && (
+            <>
+              <span className="mr-auto flex items-center gap-1.5 text-sm text-slate-600">
+                <CircleHelp className="h-4 w-4 shrink-0 text-violet-600" /> No leaving time. It counts until you check it out. Know the guest? Fill in the name and dates below.
+              </span>
+              <button className="btn-secondary" onClick={checkout}><LogOut /> Check out now</button>
+            </>
+          )}
+          {s === "parked" && !flag && (
             <>
               <span className="mr-auto flex items-center gap-1.5 text-sm text-slate-600">
                 <Clock className="h-4 w-4 text-slate-400" /> Leaves {fmtDateTime(record.checkout_at)}
@@ -167,6 +188,9 @@ export default function EditCarPage() {
               <span className="mr-auto text-sm text-slate-600">
                 Left {fmtDateTime(s === "auto_out" ? record.checkout_at : record.checked_out_at)}. Car still here?
               </span>
+              <button className="btn-secondary !text-red-700" onClick={() => act(flagOverstayed(r), "Flagged as overstayed. It counts again.", true)}>
+                <Flag /> Still here, overstayed
+              </button>
               <button className="btn-primary" onClick={() => setStayDialog(1)}>
                 <Undo2 /> Extend stay
               </button>
@@ -186,7 +210,8 @@ export default function EditCarPage() {
       <div className="mt-5 space-y-5">
       <StayHistory recordId={record.id} refreshKey={formKey} onUnpaidCount={setUnpaid} />
 
-      <CarForm key={formKey} record={record} insideCount={lot.inside.length} otherPins={pinsOf(lot.parked)} onUpdateStay={() => setStayDialog(0)}
+      <CarForm key={formKey} record={record} insideCount={lot.inside.length} lotCounts={lot.lotCounts} otherPins={pinsOf(lot.parked)}
+        onUpdateStay={flag === "unregistered" ? undefined : () => setStayDialog(flag ? daysToCatchUp(record) : 0)}
         onSaved={(r, note) => {
           toast(note ?? "Changes saved.", note ? "warn" : "ok");
           setRecord(r);

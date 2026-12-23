@@ -1,4 +1,4 @@
-import { LOT_CAPACITY } from "./config";
+import { LOT_SIZES } from "./config";
 
 export type LotId = "lot1" | "lot2" | "lot3" | "hotel";
 export type VehicleType = "car" | "suv" | "truck";
@@ -10,7 +10,8 @@ export const VEHICLES: { id: VehicleType; label: string }[] = [
 ];
 
 /**
- * The parking areas. Only Lot 1 (the fenced lot) counts toward the limit.
+ * The parking areas. Lot 1 never goes over its size; Lots 2 and 3 warn staff
+ * and close for guests when full; the Hotel Lot has no limit.
  * To swap a picture, replace the file in public/maps/ (same framing) and
  * update its width/height here.
  */
@@ -36,19 +37,19 @@ export const LOTS: {
 }[] = [
   {
     id: "lot1", name: "Lot 1", place: "Fenced lot on E Melvin St", rule: "Cars & SUVs only",
-    allowed: ["car", "suv"], capacity: LOT_CAPACITY, src: "/maps/fenced-lot.webp", w: 1046, h: 1312,
+    allowed: ["car", "suv"], capacity: LOT_SIZES.lot1, src: "/maps/fenced-lot.webp", w: 1046, h: 1312,
     nav: { link: "https://maps.app.goo.gl/y8ozduPKwcMY96RR9" },
     dot: "bg-brand-500", chip: "bg-brand-50 text-brand-700 ring-brand-100",
   },
   {
     id: "lot2", name: "Lot 2", place: "401 N 41st St", rule: "Trucks only",
-    allowed: ["truck"], capacity: null, src: "/maps/lot-401.webp", w: 784, h: 710,
+    allowed: ["truck"], capacity: LOT_SIZES.lot2, src: "/maps/lot-401.webp", w: 784, h: 710,
     nav: { address: "401 N 41st St, Phoenix, AZ 85008" },
     dot: "bg-orange-500", chip: "bg-orange-50 text-orange-700 ring-orange-100",
   },
   {
     id: "lot3", name: "Lot 3", place: "Along E Melvin St, behind the hotel building", rule: "Any vehicle",
-    allowed: ["car", "suv", "truck"], capacity: null, src: "/maps/lot-3.webp", w: 1676, h: 848,
+    allowed: ["car", "suv", "truck"], capacity: LOT_SIZES.lot3, src: "/maps/lot-3.webp", w: 1676, h: 848,
     nav: { link: "https://maps.app.goo.gl/wdBRNz9AggN9qsjB6" },
     dot: "bg-teal-500", chip: "bg-teal-50 text-teal-700 ring-teal-100",
   },

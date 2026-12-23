@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CalendarClock, CornerDownLeft, LoaderCircle, SquareParking, UserRoundPlus } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { carLabel, liveStatus, type ParkingRecord } from "@/lib/types";
+import { activeFlag, carLabel, liveStatus, overBy, UNREGISTERED_NAME, type ParkingRecord } from "@/lib/types";
 import { fmtDateTime, fmtDay } from "@/lib/time";
 import { Avatar, Plate } from "./ui/bits";
 import { lotName, recordLot } from "@/lib/lots";
@@ -83,7 +83,7 @@ export function CustomerSuggest({ query, onPick, onClose, inputRef }: Props) {
   // One entry per car (plate), using the most recent visit's details.
   const byPlate = new Map<string, Customer>();
   for (const r of rows) {
-    if (r.status === "reserved") continue;
+    if (r.status === "reserved" || r.guest_name === UNREGISTERED_NAME) continue;
     const key = r.license_plate.replace(/\s/g, "");
     const existing = byPlate.get(key);
     if (existing) existing.visits += 1;
@@ -186,7 +186,7 @@ export function CustomerSuggest({ query, onPick, onClose, inputRef }: Props) {
                   <Avatar name={r.guest_name} tone="amber" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2 truncate font-semibold">{r.guest_name} <Plate plate={r.license_plate} /></span>
-                    <span className="block truncate text-xs text-slate-500">Parked in {lotName(recordLot(r))} · leaves {fmtDateTime(r.checkout_at)}</span>
+                    <span className="block truncate text-xs text-slate-500">Parked in {lotName(recordLot(r))} · {activeFlag(r) === "overstayed" ? overBy(r, now) : activeFlag(r) ? "no leaving time" : `leaves ${fmtDateTime(r.checkout_at)}`}</span>
                   </span>
                   <span className="chip bg-amber-100 text-amber-800">Open</span>
                 </button>

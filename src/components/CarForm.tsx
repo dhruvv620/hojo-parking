@@ -14,7 +14,7 @@ import { VehicleIcon } from "./ui/bits";
 import { useLotsFull } from "@/lib/useLotsFull";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { DAILY_RATE, LOT_CAPACITY } from "@/lib/config";
-import { PAYMENT_METHODS, isLotFullError, type ParkingRecord, type PaymentMethod, type Source } from "@/lib/types";
+import { PAYMENT_METHODS, UNREGISTERED_NAME, activeFlag, isLotFullError, liveStatus, type ParkingRecord, type PaymentMethod, type Source } from "@/lib/types";
 import { addDays, fmtDateTime, fmtTime, fromLocalInput, toLocalInput } from "@/lib/time";
 import { CustomerSuggest, type Customer } from "./CustomerSuggest";
 import { SiteInput } from "./SiteInput";
@@ -29,6 +29,8 @@ type Props = {
   record?: ParkingRecord;
   /** How many cars are inside the fence right now. */
   insideCount: number;
+  /** Cars in each lot right now (flagged ones included). */
+  lotCounts?: Partial<Record<LotId, number>>;
   onSaved: (r: ParkingRecord, note?: string) => void;
   /** Edit mode: opens the Update stay pop-up instead of editing days here. */
   onUpdateStay?: () => void;
@@ -36,11 +38,13 @@ type Props = {
   otherPins?: OtherPin[];
 };
 
-export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins = [] }: Props) {
+export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdateStay, otherPins = [] }: Props) {
   const isNew = !record;
+  // found in the lot, nobody checked it in: typing a name here registers it
+  const isUnregistered = !!record && activeFlag(record) === "unregistered";
   const wasInside =
     !!record && record.status === "parked" && record.location === "inside" &&
-    new Date(record.checkout_at).getTime() > Date.now();
+    liveStatus(record, Date.now()) === "parked";
   // Inside spots this car could take. A car already inside keeps its spot.
   const lotFull = insideCount >= LOT_CAPACITY && !wasInside;
 
@@ -48,7 +52,7 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
   const [arrivalPicked, setArrivalPicked] = useState(!!record);
   const bookingSites = useBookingSites().names;
   const [f, setF] = useState({
-    guest_name: record?.guest_name ?? "",
+    guest_name: isUnregistered && record.guest_name === UNREGISTERED_NAME ? "" : record?.guest_name ?? "",
     confirmation_number: record?.confirmation_number ?? "",
     booking_site: record?.booking_site ?? "",
     phone: record?.phone ?? "",
@@ -140,6 +144,9 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
   // If Lot 1 fills up while this form is open, move the car to Lot 3 automatically.
   const lot: LotId | null = f.lot === "lot1" && lotFull ? "lot3" : f.lot;
   const lotInfo = lotById(lot);
+  // Lots 2 and 3 can go over: staff get a warning, not a stop
+  const lotCars = lot ? lotCounts[lot] ?? 0 : 0;
+  const overFull = !!lotInfo?.capacity && lot !== "lot1" && lotCars >= lotInfo.capacity && !(record && recordLot(record) === lot && liveStatus(record, Date.now()) === "parked");
   const misfit = !lotFits(lot, f.vehicle_type);
 
   async function save(forceLot3 = false) {
@@ -149,7 +156,9 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
 
     const chosen: LotId | null = forceLot3 ? "lot3" : lot;
     const payload = {
-      guest_name: f.guest_name.trim(),
+      guest_name: f.guest_name.trim() || UNREGISTERED_NAME,
+      // now registered; if the dates entered are already over, it stays counted as overstayed
+      ...(isUnregistered && f.guest_name.trim() ? { flag: new Date(checkout).getTime() > Date.now() ? null : ("overstayed" as const) } : {}),
       confirmation_number: f.confirmation_number.trim() || null,
       // only sent when used, so saving still works before update 17 is run
       ...(f.booking_site.trim() || record?.booking_site ? { booking_site: f.booking_site.trim() || null } : {}),
@@ -200,7 +209,7 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!f.guest_name.trim() || !f.license_plate.trim()) {
+    if ((!f.guest_name.trim() && !isUnregistered) || !f.license_plate.trim()) {
       setError("Guest name and plate number are required.");
       return;
     }
@@ -395,8 +404,8 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
         )}
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <Field label="Guest name" required value={f.guest_name} onChange={(v) => set("guest_name", v)} autoFocus={isNew}
-            icon={<UserRound />} placeholder="Full name" {...lookupProps("guest_name")} />
+          <Field label="Guest name" required={!isUnregistered} value={f.guest_name} onChange={(v) => set("guest_name", v)} autoFocus={isNew}
+            icon={<UserRound />} placeholder={isUnregistered ? "Not known yet" : "Full name"} {...lookupProps("guest_name")} />
           <div>
             <span className="label">Booked</span>
             <div className="grid grid-cols-2 gap-2">
@@ -464,7 +473,7 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
             {LOTS.map((l) => {
               const full = l.id === "lot1" && lotFull;
               const flagged = lotsFull.includes(l.id);
-              const free = l.id === "lot1" ? Math.max(0, LOT_CAPACITY - insideCount) : null;
+              const free = l.capacity === null ? null : Math.max(0, l.capacity - (l.id === "lot1" ? insideCount : lotCounts[l.id] ?? 0));
               const wrongType = !lotFits(l.id, f.vehicle_type);
               return (
                 <button key={l.id} type="button" onClick={() => chooseLot(l.id)} disabled={full} data-active={lot === l.id} aria-pressed={lot === l.id}
@@ -476,14 +485,20 @@ export function CarForm({ record, insideCount, onSaved, onUpdateStay, otherPins 
                   </span>
                   <span className={`text-xs font-semibold ${wrongType ? "text-amber-700" : "text-slate-600"}`}>{l.rule}</span>
                   {flagged && <span className="chip mt-0.5 bg-red-50 text-red-700 ring-1 ring-inset ring-red-200">Full for guests</span>}
-                  <span className="text-[11px] text-slate-400">
-                    {full ? "Full" : free !== null ? `${free} spot${free === 1 ? "" : "s"} free` : l.id === "hotel" ? "Behind the hotel" : "No limit"}
+                  <span className={`text-[11px] ${free === 0 ? "font-semibold text-red-600" : "text-slate-400"}`}>
+                    {free === 0 ? "Full" : free !== null ? `${free} spot${free === 1 ? "" : "s"} free` : l.id === "hotel" ? "Behind the hotel" : "No limit"}
                   </span>
                 </button>
               );
             })}
           </div>
 
+          {overFull && lotInfo && (
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+              <TriangleAlert className="h-4 w-4 shrink-0" />
+              <span><b>{lotInfo.name} is full</b> ({lotCars} of {lotInfo.capacity}). You can still save it here.</span>
+            </div>
+          )}
           {misfit && lotInfo && (
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
               <TriangleAlert className="h-4 w-4 shrink-0" />

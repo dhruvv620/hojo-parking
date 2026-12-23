@@ -12,7 +12,7 @@ import { lotName, recordLot } from "@/lib/lots";
 export default function NewCarPage() {
   const router = useRouter();
   const toast = useToast();
-  const { inside, parked, loading } = useParking();
+  const { inside, parked, lotCounts, loading } = useParking();
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -27,7 +27,7 @@ export default function NewCarPage() {
           <div className="skeleton h-80 rounded-2xl" />
         </div>
       ) : (
-        <CarForm insideCount={inside.length} otherPins={pinsOf(parked)}
+        <CarForm insideCount={inside.length} lotCounts={lotCounts} otherPins={pinsOf(parked)}
           onSaved={(r, note) => {
             if (note) toast(note, "warn");
             else if (r.status === "reserved") toast(`Reservation saved for ${r.guest_name}.`);

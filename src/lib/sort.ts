@@ -1,4 +1,4 @@
-import { leftAt, type ParkingRecord } from "./types";
+import { activeFlag, leftAt, type ParkingRecord } from "./types";
 import { LOTS, recordLot } from "./lots";
 
 export type SortKey =
@@ -24,14 +24,17 @@ const lotOrder = (r: ParkingRecord) => {
   return i < 0 ? 99 : i;
 };
 
+/** Planned check-out for sorting; a car that isn't registered has none, so it goes last. */
+const leaves = (r: ParkingRecord) => (activeFlag(r) === "unregistered" ? "9" : r.checkout_at);
+
 export function sortRecords(rows: ParkingRecord[], key: SortKey): ParkingRecord[] {
   const out = [...rows];
   const byName = (a: ParkingRecord, b: ParkingRecord) => a.guest_name.localeCompare(b.guest_name, undefined, { sensitivity: "base" });
   switch (key) {
     case "checkin_desc": return out.sort((a, b) => b.arrival_at.localeCompare(a.arrival_at));
     case "checkin_asc": return out.sort((a, b) => a.arrival_at.localeCompare(b.arrival_at));
-    case "leaves_asc": return out.sort((a, b) => a.checkout_at.localeCompare(b.checkout_at));
-    case "leaves_desc": return out.sort((a, b) => b.checkout_at.localeCompare(a.checkout_at));
+    case "leaves_asc": return out.sort((a, b) => leaves(a).localeCompare(leaves(b)));
+    case "leaves_desc": return out.sort((a, b) => leaves(b).localeCompare(leaves(a)));
     case "left_desc": return out.sort((a, b) => (leftAt(b) ?? "").localeCompare(leftAt(a) ?? ""));
     case "name_asc": return out.sort(byName);
     case "name_desc": return out.sort((a, b) => byName(b, a));

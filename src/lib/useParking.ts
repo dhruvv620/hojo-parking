@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "./supabase/client";
-import { liveStatus, type ParkingRecord } from "./types";
+import { activeFlag, liveStatus, type ParkingRecord } from "./types";
 import { DAY, sameDay } from "./time";
 import { LOT_CAPACITY } from "./config";
+import { withFlags } from "./flags";
 import { recordLot, type LotId } from "./lots";
 
 /** Re-renders every 30 seconds so cars check out on time with nobody touching anything. */
@@ -29,13 +30,13 @@ export function useParking() {
 
   const load = useCallback(async () => {
     const since = new Date(Date.now() - DAY).toISOString();
-    const { data, error } = await supabaseBrowser()
+    const { data, error } = await withFlags((flags) => supabaseBrowser()
       .from("parking_records")
       .select("*")
       .or(
-        `status.eq.reserved,and(status.eq.parked,checkout_at.gt.${since}),and(status.eq.checked_out,checked_out_at.gt.${since})`,
+        `${flags ? "and(status.eq.parked,flag.not.is.null)," : ""}status.eq.reserved,and(status.eq.parked,checkout_at.gt.${since}),and(status.eq.checked_out,checked_out_at.gt.${since})`,
       )
-      .order("arrival_at", { ascending: true });
+      .order("arrival_at", { ascending: true }));
     if (error) setError(error.message);
     else {
       setError(null);
@@ -76,9 +77,12 @@ export function useParking() {
     const outside = parked.filter((r) => r.location === "outside");
     const byLot: Record<LotId | "none", ParkingRecord[]> = { lot1: [], lot2: [], lot3: [], hotel: [], none: [] };
     for (const r of parked) byLot[recordLot(r) ?? "none"].push(r);
+    const lotCounts = { lot1: byLot.lot1.length, lot2: byLot.lot2.length, lot3: byLot.lot3.length, hotel: byLot.hotel.length };
     const leavingToday = parked
-      .filter((r) => sameDay(r.checkout_at, new Date(now)))
+      .filter((r) => !activeFlag(r) && sameDay(r.checkout_at, new Date(now)))
       .sort((a, b) => a.checkout_at.localeCompare(b.checkout_at));
+    const overstayed = parked.filter((r) => r.flag === "overstayed").sort((a, b) => a.checkout_at.localeCompare(b.checkout_at));
+    const unregistered = parked.filter((r) => r.flag === "unregistered");
     recentlyLeft.sort((a, b) => {
       const la = a.status === "checked_out" ? a.checked_out_at! : a.checkout_at;
       const lb = b.status === "checked_out" ? b.checked_out_at! : b.checkout_at;
@@ -89,9 +93,12 @@ export function useParking() {
       inside,
       outside,
       byLot,
+      lotCounts,
       upcoming,
       recentlyLeft,
       leavingToday,
+      overstayed,
+      unregistered,
       available: Math.max(0, LOT_CAPACITY - inside.length),
       isFull: inside.length >= LOT_CAPACITY,
     };

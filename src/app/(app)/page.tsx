@@ -4,15 +4,16 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRightLeft, ArrowUpDown, CalendarClock, CalendarRange, CalendarDays, CarFront, CircleCheck, Clock, Ellipsis, LogIn, LogOut,
+  ArrowRightLeft, ArrowUpDown, Building2, CalendarClock, CalendarRange, CalendarDays, CarFront, CircleHelp, Clock, Ellipsis, Flag, FlagOff, LogIn, LogOut,
   Pencil, Plus, Search, SquareParking, TriangleAlert, Undo2, X,
 } from "lucide-react";
 import { useParking } from "@/lib/useParking";
 import { LOT_CAPACITY } from "@/lib/config";
-import { carLabel, sourceLabel, type ParkingRecord } from "@/lib/types";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { activeFlag, carLabel, liveStatus, originLabel, overBy, UNREGISTERED_NAME, type ParkingRecord } from "@/lib/types";
 import { lotFits, vehicleLabel } from "@/lib/lots";
 import { DAY, fmtDateTime, fmtDay, fmtDuration, fmtTime, sameDay, startOfDay } from "@/lib/time";
-import { checkOutNow, markArrived, moveToLot, undoTo } from "@/lib/actions";
+import { checkOutNow, daysToCatchUp, flagOverstayed, markArrived, moveToLot, removeFlag, undoTo } from "@/lib/actions";
 import { LOTS, lotName, recordLot, type LotId } from "@/lib/lots";
 import { UpdateStayDialog } from "@/components/UpdateStayDialog";
 import { NewDeviceNotice } from "@/components/NewDeviceNotice";
@@ -24,7 +25,7 @@ import { SortHeader } from "@/components/ui/SortHeader";
 import { SORT_LABELS, loadSort, saveSort, sortRecords, type SortKey } from "@/lib/sort";
 
 const DASH_SORTS: SortKey[] = ["checkin_desc", "checkin_asc", "leaves_asc", "leaves_desc", "name_asc", "name_desc", "lot"];
-import { Avatar, EmptyState, LotChip, Plate, SectionTitle, VehicleIcon } from "@/components/ui/bits";
+import { Avatar, EmptyState, FlagChip, LotChip, Plate, SectionTitle, VehicleIcon } from "@/components/ui/bits";
 
 export default function Dashboard() {
   const p = useParking();
@@ -40,7 +41,7 @@ export default function Dashboard() {
     const ids = new Set(p.records.map((r) => r.id));
     if (seen.current) {
       for (const r of p.records) {
-        if (!seen.current.has(r.id) && r.source === "guest_form") {
+        if (!seen.current.has(r.id) && r.source === "guest_form" && !r.flag && liveStatus(r, Date.now()) !== "auto_out") {
           const lot = recordLot(r);
           toast(lot
             ? `New self check-in: ${r.guest_name} (${r.license_plate}) → ${lotName(lot)}`
@@ -58,14 +59,18 @@ export default function Dashboard() {
   };
 
   async function checkOut(r: ParkingRecord) {
+    const who = activeFlag(r) === "unregistered" ? r.license_plate : r.guest_name;
     const ok = await confirm({
-      title: `Check out ${r.guest_name}?`,
+      title: `Check out ${who}?`,
       message: <>The car <b className="font-mono">{r.license_plate}</b> leaves now and its spot frees up right away.</>,
       confirmText: "Check out",
       icon: "checkout",
     });
-    if (ok) run(checkOutNow(r), `${r.guest_name} checked out. Spot is free.`, { undo: () => undoTo(r) });
+    if (ok) run(checkOutNow(r), `${who} checked out. Spot is free.`, { undo: () => undoTo(r) });
   }
+
+  const flagIt = (r: ParkingRecord) =>
+    run(flagOverstayed(r), `${r.guest_name} flagged as overstayed. ${r.license_plate} counts in ${lotName(recordLot(r))} again.`, { undo: () => undoTo(r) });
 
   if (p.loading) return <DashboardSkeleton />;
 
@@ -96,23 +101,27 @@ export default function Dashboard() {
         </div>
       )}
 
-      <Overview byLot={p.byLot} total={p.parked.length} available={p.available} arrivingToday={arrivingToday} />
+      <Overview byLot={p.byLot} total={p.parked.length} arrivingToday={arrivingToday} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-6">
           <LotGrid inside={p.inside} now={p.now} />
           <ParkedTable parked={p.parked} now={p.now} lotFull={p.isFull}
             onCheckOut={checkOut}
-            onUpdateStay={(r) => setStay({ r, add: 0 })}
+            onUpdateStay={(r) => setStay({ r, add: activeFlag(r) ? daysToCatchUp(r) : 0 })}
+            onRemoveFlag={(r) => run(removeFlag(r), "Flag removed. The car no longer counts.", { undo: () => undoTo(r) })}
+            lotCounts={p.lotCounts}
             onMove={(r, lot) => run(moveToLot(r, lot), `Moved to ${lotName(lot)}.`)}
           />
         </div>
 
         <aside className="space-y-6">
+          <OverstayedPanel cars={p.overstayed} now={p.now} onCheckOut={checkOut} />
+          <UnregisteredPanel cars={p.unregistered} onCheckOut={checkOut} />
           <UpcomingPanel upcoming={p.upcoming} parked={p.parked} now={p.now}
             onArrived={(r) => run(markArrived(r, p.isFull), `${r.guest_name} checked in.`, { undo: () => undoTo(r) })} />
           <LeavingToday cars={p.leavingToday} now={p.now} />
-          <RecentlyLeft cars={p.recentlyLeft} onExtend={(r) => setStay({ r, add: 1 })} />
+          <RecentlyLeft cars={p.recentlyLeft} now={p.now} onExtend={(r) => setStay({ r, add: daysToCatchUp(r) })} onFlag={flagIt} />
           <LotSwitches />
         </aside>
       </div>
@@ -146,106 +155,74 @@ function PageHeader({ now }: { now: number }) {
   );
 }
 
-function Overview({ byLot, total, available, arrivingToday }: {
-  byLot: Record<LotId | "none", ParkingRecord[]>; total: number; available: number; arrivingToday: number;
+function Overview({ byLot, total, arrivingToday }: {
+  byLot: Record<LotId | "none", ParkingRecord[]>; total: number; arrivingToday: number;
 }) {
-  const lot1 = byLot.lot1.length;
-  const pct = Math.min(100, Math.round((lot1 / LOT_CAPACITY) * 100));
-  const tone = pct >= 100 ? "#dc2626" : pct >= 85 ? "#f59e0b" : "#10b981";
-  const full = available === 0;
-  const r = 44;
-  const c = 2 * Math.PI * r;
-  const parts = [...LOTS.map((l) => ({ id: l.id, name: l.name, dot: l.dot, n: byLot[l.id].length })), { id: "none", name: "Needs a lot", dot: "bg-amber-400", n: byLot.none.length }]
-    .filter((x) => x.n > 0 || x.id !== "none");
-
   return (
-    <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-[1.15fr_1.45fr_1fr_0.75fr]">
-      {/* 1. Total parked, split by lot */}
-      <div className="card col-span-2 flex flex-col p-5 lg:col-span-1">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-700"><CarFront className="h-5 w-5" /></span>
-          <div className="text-sm font-medium text-slate-500">Total parked</div>
-        </div>
-        <div className="mt-3 text-4xl font-extrabold tabular-nums tracking-tight">{total}</div>
-        <div className="mt-auto pt-4">
-          <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-slate-100" aria-hidden>
-            {parts.map((x) => (
-              <div key={x.id} className={`h-full transition-all duration-700 ${x.dot}`} style={{ width: `${total ? (x.n / total) * 100 : 0}%` }} />
-            ))}
-          </div>
-          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
-            {parts.map((x) => (
-              <span key={x.id} className="flex items-center gap-1.5">
-                <span className={`h-2 w-2 rounded-full ${x.dot}`} /> {x.name} <b className="tabular-nums text-slate-900">{x.n}</b>
-              </span>
-            ))}
-          </div>
-        </div>
+    <section className="space-y-3 sm:space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+        {LOTS.filter((l) => l.capacity !== null).map((l) => <LotCard key={l.id} lot={l} cars={byLot[l.id]} />)}
       </div>
-
-      {/* 2. Lot 1 (fenced): gauge + spots available */}
-      <div className="card col-span-2 flex items-center gap-5 p-5 lg:col-span-1">
-        <div className="relative h-24 w-24 shrink-0 sm:h-28 sm:w-28">
-          <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-            <circle cx="50" cy="50" r={r} fill="none" stroke="#eef2f7" strokeWidth="10" />
-            <circle cx="50" cy="50" r={r} fill="none" stroke={tone} strokeWidth="10" strokeLinecap="round"
-              strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)}
-              style={{ transition: "stroke-dashoffset 700ms cubic-bezier(.2,.8,.2,1), stroke 300ms" }} />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-2xl font-extrabold tabular-nums leading-none">{pct}%</span>
-            <span className="mt-1 text-[11px] font-medium text-slate-500">full</span>
-          </div>
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium text-slate-500">Lot 1 · fenced lot</div>
-          <div className="mt-0.5 text-4xl font-extrabold tabular-nums tracking-tight">
-            {lot1}<span className="ml-1 text-xl font-bold text-slate-300">/ {LOT_CAPACITY}</span>
-          </div>
-          <div className={`mt-2.5 inline-flex items-center gap-2 rounded-xl px-3 py-1.5 ${
-            full ? "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200" : "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200"}`}>
-            {full ? <TriangleAlert className="h-4 w-4" /> : <CircleCheck className="h-4 w-4" />}
-            <span className="text-sm font-semibold">
-              {full ? "Lot full, 0 spots" : <><span className="text-lg font-extrabold tabular-nums">{available}</span> spot{available === 1 ? "" : "s"} available</>}
-            </span>
-          </div>
-        </div>
+      <div className="card grid grid-cols-3 divide-x divide-slate-100 py-3">
+        <MiniStat icon={<CarFront />} label="Total parked" value={total} note={byLot.none.length ? `${byLot.none.length} need${byLot.none.length === 1 ? "s" : ""} a lot` : "All lots"} warn={byLot.none.length > 0} />
+        <MiniStat icon={<Building2 />} label="Hotel Lot" value={byLot.hotel.length} note="No limit" />
+        <MiniStat icon={<CalendarClock />} label="Arriving today" value={arrivingToday} note="Reservations" />
       </div>
-
-      {/* 3. Other lots */}
-      <div className="card p-4 sm:p-5">
-        <div className="text-xs font-medium text-slate-500 sm:text-sm">Other lots</div>
-        <ul className="mt-2 space-y-2">
-          {LOTS.filter((l) => l.id !== "lot1").map((l) => (
-            <li key={l.id} className="flex items-center gap-2">
-              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${l.dot}`} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-slate-800">{l.name}</span>
-                <span className="block truncate text-[11px] text-slate-400">{l.rule}</span>
-              </span>
-              <span className="text-xl font-extrabold tabular-nums">{byLot[l.id].length}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* 4. Arriving today */}
-      <StatTile icon={<CalendarClock />} label="Arriving today" value={arrivingToday}
-        color="text-violet-700" badge="bg-violet-50 text-violet-600" note="Reservations due" />
     </section>
   );
 }
 
-function StatTile({ icon, label, value, color, badge, note }: {
-  icon: React.ReactNode; label: string; value: number; color: string; badge: string; note: string;
-}) {
+/** One lot: cars, free spots, and how many of the cars are flagged. */
+function LotCard({ lot, cars }: { lot: (typeof LOTS)[number]; cars: ParkingRecord[] }) {
+  const size = lot.capacity!;
+  const over = cars.filter((r) => activeFlag(r) === "overstayed").length;
+  const unreg = cars.filter((r) => activeFlag(r) === "unregistered").length;
+  const free = size - cars.length;
+  const base = Math.max(size, cars.length);
+  const parts = [
+    { n: cars.length - over - unreg, color: lot.dot },
+    { n: over, color: "bg-red-600" },
+    { n: unreg, color: "bg-violet-600" },
+  ].filter((x) => x.n > 0);
   return (
     <div className="card p-4 sm:p-5">
-      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:h-10 sm:w-10 sm:rounded-xl [&>svg]:h-4 [&>svg]:w-4 sm:[&>svg]:h-5 sm:[&>svg]:w-5 ${badge}`}>{icon}</span>
-      <div className="mt-2 sm:mt-3">
-        <div className="text-xs font-medium leading-tight text-slate-500 sm:text-sm">{label}</div>
-        <div className={`mt-0.5 text-2xl font-extrabold tabular-nums tracking-tight sm:text-3xl ${color}`}>{value}</div>
-        <div className="text-xs text-slate-400">{note}</div>
+      <div className="flex flex-wrap items-center gap-x-2">
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${lot.dot}`} />
+        <span className="font-bold text-slate-900">{lot.name}</span>
+        <span className="text-xs text-slate-500">{lot.rule}</span>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="text-4xl font-extrabold tabular-nums tracking-tight">
+          {cars.length}<span className="ml-1 text-xl font-bold text-slate-400">/ {size}</span>
+        </div>
+        <span className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold ring-1 ring-inset ${
+          free <= 0 ? "bg-red-50 text-red-700 ring-red-200" : free <= size * 0.15 ? "bg-amber-50 text-amber-700 ring-amber-200" : "bg-emerald-50 text-emerald-700 ring-emerald-200"}`}>
+          {free <= 0 && <TriangleAlert className="h-4 w-4" />}
+          {free > 0 ? `${free} free` : free === 0 ? "Full" : `${-free} over`}
+        </span>
+      </div>
+      <div className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+        {parts.map((x) => <div key={x.color} className={`h-full transition-all duration-700 ${x.color}`} style={{ width: `${(x.n / base) * 100}%` }} />)}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600">
+        <span>{cars.length - over - unreg} registered</span>
+        {over > 0 && <span className="font-semibold text-red-700">{over} overstayed</span>}
+        {unreg > 0 && <span className="font-semibold text-violet-700">{unreg} not registered</span>}
+      </div>
+    </div>
+  );
+}
+
+function MiniStat({ icon, label, value, note, warn }: { icon: React.ReactNode; label: string; value: number; note: string; warn?: boolean }) {
+  return (
+    <div className="flex items-center gap-3 px-3 sm:px-5">
+      <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 sm:flex [&>svg]:h-4 [&>svg]:w-4">{icon}</span>
+      <div className="min-w-0">
+        <div className="text-xs font-medium text-slate-500">{label}</div>
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-2xl font-extrabold tabular-nums tracking-tight">{value}</span>
+          <span className={`text-xs ${warn ? "font-semibold text-amber-700" : "text-slate-500"}`}>{note}</span>
+        </div>
       </div>
     </div>
   );
@@ -254,7 +231,7 @@ function StatTile({ icon, label, value, color, badge, note }: {
 /* ------------------------------------------------------------------ */
 
 function LotGrid({ inside, now }: { inside: ParkingRecord[]; now: number }) {
-  const spots = Array.from({ length: LOT_CAPACITY }, (_, i) => inside[i] ?? null);
+  const spots = Array.from({ length: Math.max(LOT_CAPACITY, inside.length) }, (_, i) => inside[i] ?? null);
   // hover card, drawn on top of the page so it's never cut off at the edges
   const [hover, setHover] = useState<{ r: ParkingRecord; rect: DOMRect } | null>(null);
   useEffect(() => {
@@ -270,6 +247,8 @@ function LotGrid({ inside, now }: { inside: ParkingRecord[]; now: number }) {
         <div className="flex flex-wrap gap-3 text-xs font-medium text-slate-600">
           <Legend className="bg-brand-600" text="Parked" />
           <Legend className="bg-amber-500" text="Leaving today" />
+          <Legend className="bg-red-600" text="Overstayed" />
+          <Legend className="bg-violet-600" text="Not registered" />
           <Legend className="border border-dashed border-slate-300 bg-white" text="Empty" />
         </div>
       </div>
@@ -280,13 +259,15 @@ function LotGrid({ inside, now }: { inside: ParkingRecord[]; now: number }) {
               onMouseEnter={(e) => { if (window.matchMedia("(hover: hover)").matches) setHover({ r, rect: e.currentTarget.getBoundingClientRect() }); }}
               onMouseLeave={() => setHover(null)}
               className={`group relative flex h-16 flex-col items-center justify-center rounded-xl px-1 text-white shadow-sm ring-1 ring-inset ring-white/10 transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-lg ${
-                sameDay(r.checkout_at, new Date(now))
+                activeFlag(r) === "overstayed" ? "bg-gradient-to-b from-red-500 to-red-600 hover:shadow-red-600/30"
+                  : activeFlag(r) ? "bg-gradient-to-b from-violet-500 to-violet-600 hover:shadow-violet-600/30"
+                  : sameDay(r.checkout_at, new Date(now))
                   ? "bg-gradient-to-b from-amber-400 to-amber-500 hover:shadow-amber-500/30"
                   : "bg-gradient-to-b from-brand-500 to-brand-600 hover:shadow-brand-600/30"
               }`}>
               <span className="absolute left-1.5 top-1 text-[9px] font-semibold opacity-60">{i + 1}</span>
               <span className="w-full truncate text-center text-[11px] font-bold leading-tight tracking-wide">{r.license_plate}</span>
-              <span className="w-full truncate text-center text-[10px] leading-tight opacity-80">{r.guest_name.split(" ")[0]}</span>
+              <span className="w-full truncate text-center text-[10px] leading-tight opacity-80">{r.guest_name === UNREGISTERED_NAME ? r.make ?? "Unknown" : r.guest_name.split(" ")[0]}</span>
             </Link>
           ) : (
             <div key={`empty-${i}`}
@@ -312,7 +293,7 @@ function SpotCard({ r, rect }: { r: ParkingRecord; rect: DOMRect }) {
         style={{ width: W, left, ...(above ? { bottom: window.innerHeight - rect.top + GAP } : { top: rect.bottom + GAP }) }}>
         <span className="block font-semibold text-white">{r.guest_name}</span>
         <span className="block text-slate-300">{carLabel(r)}</span>
-        <span className="mt-1.5 block text-slate-400">Leaves {fmtDateTime(r.checkout_at)}</span>
+        <span className="mt-1.5 block text-slate-400">{activeFlag(r) === "overstayed" ? `Was due ${fmtDateTime(r.checkout_at)}` : activeFlag(r) ? "No leaving time" : `Leaves ${fmtDateTime(r.checkout_at)}`}</span>
       </div>
     </Portal>
   );
@@ -329,13 +310,15 @@ function Legend({ className, text }: { className: string; text: string }) {
 
 /* ------------------------------------------------------------------ */
 
-function ParkedTable({ parked, now, lotFull, onCheckOut, onUpdateStay, onMove }: {
+function ParkedTable({ parked, now, lotFull, onCheckOut, onUpdateStay, onMove, onRemoveFlag, lotCounts }: {
   parked: ParkingRecord[];
   now: number;
   lotFull: boolean;
   onCheckOut: (r: ParkingRecord) => void;
   onUpdateStay: (r: ParkingRecord) => void;
   onMove: (r: ParkingRecord, lot: LotId) => void;
+  onRemoveFlag: (r: ParkingRecord) => void;
+  lotCounts: Record<LotId, number>;
 }) {
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -408,17 +391,19 @@ function ParkedTable({ parked, now, lotFull, onCheckOut, onUpdateStay, onMove }:
               {sorted.map((r) => {
                 const left = new Date(r.checkout_at).getTime() - now;
                 const soon = left < 6 * 3600_000;
+                const flag = activeFlag(r);
                 return (
-                  <tr key={r.id} className="group transition-colors hover:bg-slate-50/80">
-                    <td className="whitespace-nowrap px-5 py-3">
+                  <tr key={r.id} className={`group transition-colors ${flag === "overstayed" ? "bg-red-50/60 hover:bg-red-50" : flag ? "bg-violet-50/50 hover:bg-violet-50" : "hover:bg-slate-50/80"}`}>
+                    <td className="whitespace-nowrap py-3 pl-5 pr-2">
                       <Link href={`/cars/${r.id}`} className="flex items-center gap-3">
-                        <Avatar name={r.guest_name} />
+                        <Avatar name={r.guest_name} tone={flag === "overstayed" ? "red" : flag ? "violet" : "brand"} />
                         <span>
                           <span className="block font-semibold text-slate-900 group-hover:text-brand-700">{r.guest_name}</span>
                           <span className="block text-xs text-slate-500">
-                            {sourceLabel(r.source)}
+                            {flag === "overstayed" && r.phone ? r.phone : originLabel(r)}
                             {r.room_number && ` · Room ${r.room_number}`}
                           </span>
+                          {flag === "overstayed" && <span className="mt-1 block"><FlagChip flag={flag} /></span>}
                         </span>
                       </Link>
                     </td>
@@ -426,7 +411,7 @@ function ParkedTable({ parked, now, lotFull, onCheckOut, onUpdateStay, onMove }:
                       <Plate plate={r.license_plate} state={r.plate_state} />
                       <div className="mt-1 flex items-center gap-1 text-xs text-slate-500">
                         {r.vehicle_type && <VehicleIcon type={r.vehicle_type} className="h-3.5 w-3.5 text-slate-400" />}
-                        {carLabel(r)}
+                        <span className="max-w-[128px] truncate" title={carLabel(r)}>{carLabel(r)}</span>
                       </div>
                     </td>
                     <td className="px-2.5 py-3">
@@ -438,21 +423,36 @@ function ParkedTable({ parked, now, lotFull, onCheckOut, onUpdateStay, onMove }:
                       <span className="mt-1 text-xs text-slate-500">{fmtDuration(now - new Date(r.arrival_at).getTime())} ago</span>
                     </td>
                     <td className="whitespace-nowrap px-2.5 py-3">
+                      {flag === "overstayed" ? (
+                        <>
+                          <div className="font-medium text-slate-800" title="When it was due to leave">{fmtDateTime(r.checkout_at)}</div>
+                          <span className="mt-1 block text-xs font-semibold text-red-700">{overBy(r, now)}</span>
+                        </>
+                      ) : flag ? (
+                        <>
+                          <div className="font-medium text-slate-800">No leaving time</div>
+                          <Link href={`/cars/${r.id}`} className="mt-1 block text-xs font-semibold text-violet-700 hover:underline">Add guest details</Link>
+                        </>
+                      ) : (
+                        <>
                       <div className="font-medium text-slate-800">{fmtDateTime(r.checkout_at)}</div>
                       <span className={`mt-1 inline-flex items-center gap-1 text-xs ${soon ? "font-semibold text-amber-600" : "text-slate-500"}`}>
                         <Clock className="h-3 w-3" /> in {fmtDuration(left)} · {r.days} day{r.days > 1 ? "s" : ""}
                       </span>
+                        </>
+                      )}
                     </td>
                     <td className="whitespace-nowrap py-3 pl-2 pr-4 text-right">
                       <div className="flex items-center justify-end gap-1">
-                        <button className="btn-secondary btn-sm" onClick={() => onCheckOut(r)} title="Check out" aria-label={`Check out ${r.guest_name}`}>
+                        <button className="btn-secondary btn-sm" onClick={() => onCheckOut(r)} title="Check out" aria-label={`Check out ${flag === "unregistered" ? r.license_plate : r.guest_name}`}>
                           <LogOut /> <span className="hidden 2xl:inline">Check out</span>
                         </button>
                         <Menu items={[
                           { label: "Edit details", icon: <Pencil />, onSelect: () => router.push(`/cars/${r.id}`) },
-                          { label: "Update stay / extend", icon: <CalendarRange />, onSelect: () => onUpdateStay(r) },
+                          { label: "Update stay / extend", icon: <CalendarRange />, hidden: flag === "unregistered", onSelect: () => onUpdateStay(r) },
+                          { label: "Remove overstayed flag", icon: <FlagOff />, hidden: flag !== "overstayed", onSelect: () => onRemoveFlag(r) },
                           ...LOTS.map((l) => ({
-                            label: `Move to ${l.name}`, icon: <ArrowRightLeft />, onSelect: () => onMove(r, l.id),
+                            label: `Move to ${l.name}${l.capacity && lotCounts[l.id] >= l.capacity ? " (full)" : ""}`, icon: <ArrowRightLeft />, onSelect: () => onMove(r, l.id),
                             hidden: recordLot(r) === l.id || (l.id === "lot1" && lotFull),
                           })),
                           { label: "Check out now", icon: <LogOut />, onSelect: () => onCheckOut(r), danger: true, divider: true },
@@ -558,7 +558,7 @@ function UpcomingPanel({ upcoming, parked, now, onArrived }: {
   /** Rough guess of how many inside spots will be free when that day starts. */
   function forecast(day: number, arriving: number) {
     const dayStart = day === today ? now : day;
-    const stillParked = parked.filter((r) => recordLot(r) === "lot1" && new Date(r.checkout_at).getTime() > dayStart).length;
+    const stillParked = parked.filter((r) => recordLot(r) === "lot1" && (activeFlag(r) || new Date(r.checkout_at).getTime() > dayStart)).length;
     const earlierRes = upcoming.filter((r) => {
       const a = Math.max(now, new Date(r.arrival_at).getTime());
       return startOfDay(a).getTime() < day && a + r.days * DAY > dayStart;
@@ -647,28 +647,131 @@ function LeavingToday({ cars, now }: { cars: ParkingRecord[]; now: number }) {
   );
 }
 
-function RecentlyLeft({ cars, onExtend }: { cars: ParkingRecord[]; onExtend: (r: ParkingRecord) => void }) {
+/** Cars past their check-out that staff flagged as still in the lot. */
+function OverstayedPanel({ cars, now, onCheckOut }: { cars: ParkingRecord[]; now: number; onCheckOut: (r: ParkingRecord) => void }) {
+  if (cars.length === 0) return null;
+  return (
+    <section className="card p-5" aria-label="Overstayed cars">
+      <div className="flex items-start justify-between gap-2">
+        <SectionTitle icon={<Flag />} title="Overstayed" sub="Past check-out, still in the lot. They count." />
+        <span className="chip bg-red-50 text-red-700 ring-1 ring-inset ring-red-200">{cars.length}</span>
+      </div>
+      <ul className="mt-3 max-h-96 space-y-1 overflow-y-auto">
+        {cars.map((r) => (
+          <li key={r.id} className="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-slate-50">
+            <Avatar name={r.guest_name} tone="red" />
+            <Link href={`/cars/${r.id}`} className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{r.guest_name}</span>
+              <span className="block truncate text-xs text-slate-500">{r.license_plate} · {lotName(recordLot(r))}</span>
+              <span className="block text-xs font-semibold text-red-700">{overBy(r, now)}</span>
+            </Link>
+            <button className="btn-secondary btn-sm" onClick={() => onCheckOut(r)} aria-label={`Check out ${r.guest_name}`}>Check out</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Cars found in the lots that nobody checked in, grouped by lot. */
+function UnregisteredPanel({ cars, onCheckOut }: { cars: ParkingRecord[]; onCheckOut: (r: ParkingRecord) => void }) {
+  const [all, setAll] = useState(false);
+  if (cars.length === 0) return null;
+  const sorted = [...cars].sort((a, b) => (recordLot(a) ?? "z").localeCompare(recordLot(b) ?? "z") || a.license_plate.localeCompare(b.license_plate));
+  const shown = all ? sorted : sorted.slice(0, 4);
+  return (
+    <section className="card p-5" aria-label="Cars not registered">
+      <div className="flex items-start justify-between gap-2">
+        <SectionTitle icon={<CircleHelp />} title="Not registered" sub="In the lot, but nobody checked them in. They count." />
+        <span className="chip bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200">{cars.length}</span>
+      </div>
+      <ul className="mt-3 max-h-[28rem] overflow-y-auto">
+        {shown.map((r, i) => (
+          <li key={r.id}>
+            {(i === 0 || recordLot(shown[i - 1]) !== recordLot(r)) && (
+              <div className="px-2 pb-1 pt-2 text-xs font-bold text-slate-500">{lotName(recordLot(r))} · {cars.filter((x) => recordLot(x) === recordLot(r)).length}</div>
+            )}
+            <div className="flex items-center gap-3 rounded-xl px-2 py-1.5 transition hover:bg-slate-50">
+              <Link href={`/cars/${r.id}`} className="min-w-0 flex-1" title="Open to add the guest's details">
+                <Plate plate={r.license_plate} state={r.plate_state} />
+                <span className="mt-0.5 block truncate text-xs text-slate-500">{carLabel(r)}</span>
+              </Link>
+              <button className="btn-secondary btn-sm" onClick={() => onCheckOut(r)} aria-label={`Check out ${r.license_plate}`}>Check out</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {cars.length > 4 && (
+        <button className="mt-2 px-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => setAll(!all)}>
+          {all ? "Show less" : `Show all ${cars.length}`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function RecentlyLeft({ cars, now, onExtend, onFlag }: {
+  cars: ParkingRecord[]; now: number; onExtend: (r: ParkingRecord) => void; onFlag: (r: ParkingRecord) => Promise<boolean>;
+}) {
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<ParkingRecord[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const term = q.trim().replace(/[,()%*\\"]/g, " ").trim();
+
+  // older cars: anyone who left, by plate or name
+  useEffect(() => {
+    setFound(null);
+    setFailed(false);
+    if (term.length < 2) return;
+    let gone = false;
+    const t = setTimeout(async () => {
+      const { data, error } = await supabaseBrowser().from("parking_records").select("*")
+        .or(`guest_name.ilike."%${term}%",license_plate.ilike."%${term}%"`)
+        .in("status", ["parked", "checked_out"]).order("arrival_at", { ascending: false }).limit(40);
+      if (gone) return;
+      if (error) setFailed(true);
+      else setFound((data as ParkingRecord[]).filter((r) => liveStatus(r, Date.now()) !== "parked").slice(0, 8));
+    }, 250);
+    return () => { gone = true; clearTimeout(t); };
+  }, [term]);
+
+  const searching = term.length >= 2;
+  const list = searching ? found ?? [] : cars;
   return (
     <section className="card p-5">
-      <SectionTitle icon={<LogOut />} title="Checked out (last 24 hrs)" sub="Car still in the lot? Press Extend to put it back." />
-      {cars.length === 0 ? (
-        <EmptyState compact icon={<LogOut />} title="No recent check-outs" />
+      <SectionTitle icon={<LogOut />} title={searching ? "Checked out" : "Checked out (last 24 hrs)"} sub="Car still in the lot? Flag it and it counts again." />
+      <div className="relative mt-3">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input className="input h-10 pl-9 text-sm" placeholder="Find an older car: plate or name" aria-label="Find an older checked-out car"
+          value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      {failed ? (
+        <p className="mt-3 text-sm text-red-700">Could not search. Check the connection and try again.</p>
+      ) : searching && !found ? (
+        <p className="mt-3 text-sm text-slate-500">Looking...</p>
+      ) : list.length === 0 ? (
+        <EmptyState compact icon={<LogOut />} title={searching ? "No checked-out car found" : "No recent check-outs"} />
       ) : (
-        <ul className="mt-3 space-y-1">
-          {cars.map((r) => {
-            const auto = r.status === "parked";
+        <ul className="mt-2 divide-y divide-slate-100">
+          {list.map((r) => {
+            const auto = liveStatus(r, now) === "auto_out";
             return (
-              <li key={r.id} className="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-slate-50">
-                <Avatar name={r.guest_name} tone="slate" />
-                <Link href={`/cars/${r.id}`} className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{r.guest_name}</span>
-                  <span className="block truncate text-xs text-slate-500">
-                    {r.license_plate} · {auto ? "auto" : "manual"} · {fmtDateTime(auto ? r.checkout_at : r.checked_out_at)}
+              <li key={r.id} className="px-2 py-2.5">
+                <Link href={`/cars/${r.id}`} className="flex items-center gap-3">
+                  <Avatar name={r.guest_name} tone="slate" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{r.guest_name}</span>
+                    <span className="block truncate text-xs text-slate-500">
+                      {r.license_plate} · {auto ? "auto" : "manual"} · {fmtDateTime(auto ? r.checkout_at : r.checked_out_at)}
+                    </span>
                   </span>
                 </Link>
-                <button className="btn-secondary btn-sm" onClick={() => onExtend(r)}>
-                  <Undo2 /> Extend
-                </button>
+                <div className="mt-2 flex gap-2 pl-12">
+                  <button className="btn-secondary btn-sm !text-red-700" onClick={async () => { if (await onFlag(r)) setQ(""); }} aria-label={`Flag ${r.guest_name} as overstayed`}>
+                    <Flag /> Overstayed
+                  </button>
+                  <button className="btn-secondary btn-sm" onClick={() => onExtend(r)}><Undo2 /> Extend</button>
+                </div>
               </li>
             );
           })}
