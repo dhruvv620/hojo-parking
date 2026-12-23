@@ -6,7 +6,7 @@ A simple parking lot manager for Howard Johnson. It tracks every car in the fenc
 
 | Rule | What happens |
 |---|---|
-| **Lot sizes** | Lot 1 has 59 spots, Lot 2 has 11, Lot 3 has 17. At 59 the app shows **LOT 1 FULL**. Lots 2 and 3 close for guests when full; staff get a warning but can still save. The Hotel Lot has no limit. |
+| **Lot sizes** | Lot 1 has 59 spots, Lot 2 has 11, Lot 3 has 18. At 59 the app shows **LOT 1 FULL**. Lots 2 and 3 close for guests when full; staff get a warning but can still save. The Hotel Lot has no limit. |
 | **Lot full** | New cars are not blocked. They are saved as **Outside the fence**. |
 | **Check-out time** | Arrival time + (days paid x 24 hours). Worked out for you. |
 | **Auto check-out** | When the paid time ends, the car moves to History and its spot frees up (59 becomes 58). Nobody has to press anything. |
