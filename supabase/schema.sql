@@ -3763,7 +3763,7 @@ returns int language sql immutable as $$ select 59 $$;
 
 create or replace function public.lot_size(p_lot text)
 returns int language sql immutable as $$
-  select case p_lot when 'lot1' then public.lot_capacity() when 'lot2' then 11 when 'lot3' then 17 end
+  select case p_lot when 'lot1' then public.lot_capacity() when 'lot2' then 11 when 'lot3' then 18 end
 $$;
 
 alter table public.parking_records add column if not exists flag text;
