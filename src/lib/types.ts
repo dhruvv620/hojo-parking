@@ -1,6 +1,9 @@
 import { normalizeLot, recordLot } from "./lots";
 
 export type Source = "walk_in" | "online" | "guest_form";
+export type Flag = "overstayed" | "unregistered";
+/** Name given to a car nobody checked in. */
+export const UNREGISTERED_NAME = "Not registered";
 export type Location = "inside" | "outside";
 export type Status = "reserved" | "parked" | "checked_out" | "cancelled";
 
@@ -37,6 +40,12 @@ export interface ParkingRecord {
   payment_method?: PaymentMethod | null;
   /** Where the guest booked the parking (Rightway Parking, Way.com...). */
   booking_site?: string | null;
+  /**
+   * overstayed = paid time is over but the car is still in the lot.
+   * unregistered = in the lot, but nobody checked it in.
+   * Either way it counts in its lot until staff check it out. (Update 21)
+   */
+  flag?: Flag | null;
   created_at: string;
   updated_at: string;
 }
@@ -53,13 +62,26 @@ export function liveStatus(r: ParkingRecord, now: number): LiveStatus {
   if (r.status === "reserved") return "upcoming";
   if (r.status === "cancelled") return "cancelled";
   if (r.status === "checked_out") return "checked_out";
-  return new Date(r.checkout_at).getTime() > now ? "parked" : "auto_out";
+  return r.flag || new Date(r.checkout_at).getTime() > now ? "parked" : "auto_out";
 }
+
+/** The flag of a car that is here now (null once it has left). */
+export const activeFlag = (r: ParkingRecord): Flag | null => (r.status === "parked" ? r.flag ?? null : null);
+
+/** "14 days over", or hours on the first day. */
+export function overBy(r: ParkingRecord, now: number) {
+  const h = Math.max(0, now - new Date(r.checkout_at).getTime()) / 3_600_000;
+  const n = h < 24 ? Math.max(1, Math.floor(h)) : Math.floor(h / 24);
+  return `${n} ${h < 24 ? "hour" : "day"}${n === 1 ? "" : "s"} over`;
+}
+
+/** Under the name: how the car got into the system. */
+export const originLabel = (r: ParkingRecord) => (r.flag === "unregistered" ? "Found in the lot" : sourceLabel(r.source));
 
 /** When the car left (or is treated as having left). */
 export function leftAt(r: ParkingRecord): string | null {
   if (r.status === "checked_out") return r.checked_out_at;
-  if (r.status === "parked") return r.checkout_at;
+  if (r.status === "parked") return r.flag ? null : r.checkout_at;
   return null;
 }
 

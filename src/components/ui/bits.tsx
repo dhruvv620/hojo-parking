@@ -1,16 +1,18 @@
-import { Car, CarFront, Truck } from "lucide-react";
+import { Car, CarFront, CircleHelp, Flag as FlagIcon, Truck } from "lucide-react";
 import { lotById } from "@/lib/lots";
+import { UNREGISTERED_NAME, type Flag } from "@/lib/types";
 
 const TONES = {
   brand: "bg-brand-50 text-brand-700 ring-brand-100",
   violet: "bg-violet-50 text-violet-700 ring-violet-100",
   amber: "bg-amber-50 text-amber-700 ring-amber-100",
+  red: "bg-red-50 text-red-700 ring-red-100",
   slate: "bg-slate-100 text-slate-600 ring-slate-200",
 };
 
 /** Round badge with the guest's initials. */
 export function Avatar({ name, tone = "brand", size = "md" }: { name: string; tone?: keyof typeof TONES; size?: "md" | "lg" }) {
-  const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+  const initials = name === UNREGISTERED_NAME ? "?" : name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
   return (
     <span className={`flex shrink-0 items-center justify-center rounded-full font-bold ring-1 ring-inset ${TONES[tone]} ${
       size === "lg" ? "h-12 w-12 text-base" : "h-9 w-9 text-xs"}`}>
@@ -66,6 +68,14 @@ export function VehicleIcon({ type, className = "" }: { type: string | null | un
   if (type === "truck") return <Truck className={className} />;
   if (type === "suv") return <CarFront className={className} />;
   return <Car className={className} />;
+}
+
+/** Red "Overstayed" or purple "Not registered" badge. */
+export function FlagChip({ flag }: { flag: Flag | null | undefined }) {
+  if (!flag) return null;
+  return flag === "overstayed"
+    ? <span className="chip bg-red-50 text-red-700 ring-1 ring-inset ring-red-200"><FlagIcon className="h-3 w-3" /> Overstayed</span>
+    : <span className="chip bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200"><CircleHelp className="h-3 w-3" /> Not registered</span>;
 }
 
 /** Small coloured badge with the lot name. */

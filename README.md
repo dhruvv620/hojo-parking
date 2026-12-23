@@ -1,21 +1,21 @@
 # HoJo Parking Manager
 
-A simple parking lot manager for Howard Johnson. It tracks every car in the fenced lot (67 spots), cars parked outside the fence, and upcoming reservations, and checks cars out automatically when their paid time is up.
+A simple parking lot manager for Howard Johnson. It tracks every car in the fenced lot (59 spots), cars parked outside the fence, and upcoming reservations, and checks cars out automatically when their paid time is up.
 
 ## How it works
 
 | Rule | What happens |
 |---|---|
-| **67 inside spots** | Only cars *inside the fence* count. At 67 the app shows **LOT FULL**. |
+| **Lot sizes** | Lot 1 has 59 spots, Lot 2 has 11, Lot 3 has 17. At 59 the app shows **LOT 1 FULL**. Lots 2 and 3 close for guests when full; staff get a warning but can still save. The Hotel Lot has no limit. |
 | **Lot full** | New cars are not blocked. They are saved as **Outside the fence**. |
 | **Check-out time** | Arrival time + (days paid x 24 hours). Worked out for you. |
-| **Auto check-out** | When the paid time ends, the car moves to History and its spot frees up (67 becomes 66). Nobody has to press anything. |
+| **Auto check-out** | When the paid time ends, the car moves to History and its spot frees up (59 becomes 58). Nobody has to press anything. |
 | **Future reservations** | Show in **Upcoming reservations**. They take no spot until staff press **Arrived**, and the paid days start counting then. |
 | **Car still there after time is up?** | It shows under **Checked out (last 24 hrs)**. Press **Extend** to put it back. |
 | **Editing** | Name, plate, make, model, color, phone, room, dates, days and location can all be changed. |
 | **Login** | Only staff with an account can open the app. |
 
-The database also enforces the 67 limit, so two desks can't both take the last spot at the same moment.
+The database also enforces the 59 limit in Lot 1, so two desks can't both take the last spot at the same moment.
 
 ---
 
@@ -68,7 +68,7 @@ Open the link, log in with a user from step 3, and you're ready.
 - **Guest extends (or shortens) their stay:** open the car (or use **⋯** on the dashboard) > **Update stay**. Pick the new check-out date, choose **Paid / Not paid yet / No charge**, add the amount and a note. It all shows in the car's **Stay history**, with who made the change and when. Unpaid changes show an amber badge until someone presses **Mark paid**.
 - **Guest leaves early:** open the car (or use the table) > **Check out now**.
 - **Space opens up for a car parked outside:** press **Move inside** in the table.
-- **Lots:** **Lot 1** (fenced lot on E Melvin St) is for cars & SUVs and is the only lot that counts toward the 67. **Lot 2** (401 N 41st St) is for trucks. **Lot 3** (along E Melvin St, behind the hotel building) takes any vehicle. **Hotel Lot** is at the hotel (4120 E Van Buren St). When adding a car, pick Car / SUV / Truck and the app suggests the lot (trucks to Lot 2; cars & SUVs to Lot 1, or Lot 3 when Lot 1 is full). Staff can always change it.
+- **Lots:** **Lot 1** (fenced lot on E Melvin St) is for cars & SUVs and is the only lot with a hard limit. **Lot 2** (401 N 41st St) is for trucks. **Lot 3** (along E Melvin St, behind the hotel building) takes any vehicle. **Hotel Lot** is at the hotel (4120 E Van Buren St). When adding a car, pick Car / SUV / Truck and the app suggests the lot (trucks to Lot 2; cars & SUVs to Lot 1, or Lot 3 when Lot 1 is full). Staff can always change it.
 - **Directions for guests:** the check-in form and the "You're all set" screen have a **Directions to Lot X** button (Google Maps, or Apple Maps). Each lot's destination is the `nav` value in `src/lib/lots.ts`: either a Google Maps share link of the pinned lot (`{ link: "https://maps.app.goo.gl/..." }`) or an address (`{ address: "..." }`).
 - **Marking a lot full for guests:** at the bottom right of the dashboard, **Guest form: mark a lot full** has a small button per lot. Click one (red = Full) and guests who would be sent there are told "Lot X is full. Please check with the front desk where to park." instead of getting directions. Their car shows on the dashboard as **Needs a lot**; use **⋯ → Move to Lot …** to assign one. Staff can still choose a full lot themselves.
 - **Guest self check-in:** open **Guest QR** in the top menu, press **Print sign** and put it at the front desk. Guests scan it with their phone, pick Car / SUV / Truck, see where to park, fill in their details and submit. The car appears on the dashboard straight away (marked **Self check-in**). If the QR code is ever misused, press **Make new code** and print the new sign; the old one stops working.
@@ -119,11 +119,17 @@ If you set up the database before an update was released, run the matching file 
 - `supabase/update-19-checkin-date.sql`: the guest form asks for a **check-in** date (today, or yesterday if the guest arrived after midnight) next to the check-out date. Days count from the check-in day. Future check-in days are refused so the form can't be filled in before arriving.
 - `supabase/update-20-any-checkin-date.sql`: the check-in date can be **any day** (up to 60 days back or a year ahead). A past day backfills the stay. A future day is saved as a **reservation** (no spot used); when that car arrives and fills in the form again with the same plate, the reservation becomes the parked car.
 
+Run `supabase/update-21-flags-and-lot-sizes.sql` for the lot sizes and the two flags:
+
+- **Overstayed** (red): the paid time is over but the car is still in the lot. Press **Overstayed** next to it in "Checked out", or on the car's page. It counts in its lot until someone checks it out, or its stay is extended past now.
+- **Not registered** (purple): the car is in the lot but nobody checked it in. It has no leaving time and counts until it is checked out. Open it and fill in the guest name to register it. These cars are left out of Reports.
+- If a flagged car is checked in again (by staff or the guest form), the flagged entry closes by itself, so it is never counted twice.
+
 **Reports → Trends and Forecast** need no database update. The maths is in `src/lib/forecast.ts`: this month uses the usual cars per weekday from the last 8 weeks (needs 2 weeks of cars), and the next 3 months follow the growth of the last 6 full months (needs 3 full months). Until then the page says "Not enough history yet".
 
 ## Changing the lot size
 
-If the lot ever holds a different number of cars, change `67` in both:
+If a lot ever holds a different number of cars, change it in both (`LOT_SIZES` in the app, `lot_capacity` / `lot_size` in Supabase):
 - `supabase/schema.sql` (the `lot_capacity` function; run that part again in the SQL Editor)
 - `src/lib/config.ts`
 

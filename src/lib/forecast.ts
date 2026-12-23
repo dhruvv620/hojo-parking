@@ -2,7 +2,7 @@
 
 export type HistoryRow = { booking_site: string | null; arrival_at: string; days: number; location?: string | null; lot?: string | null };
 /** A car here now, or a reservation that hasn't arrived. */
-export type LiveRow = { status: string; arrival_at: string; checkout_at: string; location: string | null; lot: string | null };
+export type LiveRow = { status: string; arrival_at: string; checkout_at: string; location: string | null; lot: string | null; flag?: string | null };
 
 const DAY = 86_400_000;
 const PHX = 7 * 3_600_000;
@@ -115,12 +115,12 @@ export function analyse(all: HistoryRow[], live: LiveRow[], now: number, capacit
   const l1Rate = rates(l1, firstCar, today);
   const stays = l1.filter((r) => dayNo(Date.parse(r.arrival_at)) >= today - 56).map((r) => r.days);
   const stillHere = (k: number) => (stays.length ? stays.filter((d) => d > k).length / stays.length : 0);
-  const known = live.filter((r) => isLot1(r) && (r.status === "parked" ? Date.parse(r.checkout_at) > now
+  const known = live.filter((r) => isLot1(r) && (r.status === "parked" ? !!r.flag || Date.parse(r.checkout_at) > now
     : r.status === "reserved" && dayNo(Date.parse(r.arrival_at)) >= today));
   const booked = (d: number) => known.filter((r) => r.status === "reserved" && dayNo(Date.parse(r.arrival_at)) === d).length;
   const lot1 = Array.from({ length: 14 }, (_, i) => {
     const day = today + i, at = Math.max(now, day * DAY + PHX + 20 * 3_600_000);
-    const here = known.filter((r) => (r.status === "parked" || Date.parse(r.arrival_at) <= at) && Date.parse(r.checkout_at) > at).length;
+    const here = known.filter((r) => (r.status === "parked" || Date.parse(r.arrival_at) <= at) && (!!r.flag || Date.parse(r.checkout_at) > at)).length; // a flagged car stays until it is checked out
     let extra = 0;
     // reservations are part of a normal day's cars, so only the cars beyond them are added
     for (let k = 0; k <= i; k++) extra += Math.max(0, l1Rate.byDay[weekday(day - k)] * (k === i ? restOfToday : 1) - booked(day - k)) * stillHere(k);

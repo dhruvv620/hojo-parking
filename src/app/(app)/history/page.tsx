@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { csvRow } from "@/lib/csv";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { carLabel, leftAt, liveStatus, sourceLabel, type ParkingRecord } from "@/lib/types";
+import { activeFlag, carLabel, leftAt, liveStatus, originLabel, sourceLabel, type ParkingRecord } from "@/lib/types";
+import { withFlags } from "@/lib/flags";
 import { lotName, recordLot, vehicleLabel } from "@/lib/lots";
 import { ArrowUpDown, CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, History, LoaderCircle, Search, X } from "lucide-react";
 import { useToast } from "@/components/Toast";
@@ -14,7 +15,7 @@ import { SortHeader } from "@/components/ui/SortHeader";
 import { SORT_LABELS, loadSort, saveSort, type SortKey } from "@/lib/sort";
 
 const HISTORY_SORTS: SortKey[] = ["checkin_desc", "checkin_asc", "left_desc", "name_asc", "name_desc", "lot"];
-import { Avatar, EmptyState, LotChip, Plate } from "@/components/ui/bits";
+import { Avatar, EmptyState, FlagChip, LotChip, Plate } from "@/components/ui/bits";
 import { DAY, fmtDateTime } from "@/lib/time";
 
 const RANGES = [
@@ -38,13 +39,13 @@ const ORDER: Partial<Record<SortKey, { col: string; asc: boolean }[]>> = {
 type Filters = { q: string; range: number; showAll: boolean };
 
 /** Builds the History query: filters + sort. Same for the table and the CSV download. */
-function historyQuery(f: Filters, sort: SortKey, hasLeftAt: boolean, count: boolean) {
+function historyQuery(f: Filters, sort: SortKey, hasLeftAt: boolean, count: boolean, flags: boolean) {
   const now = new Date().toISOString();
   let query = supabaseBrowser().from("parking_records").select("*", count ? { count: "exact" } : undefined);
   const parts: string[] = [];
   if (!f.showAll) {
     // only stays that are over: manual check-out, auto check-out, or cancelled
-    parts.push(`or(status.eq.checked_out,status.eq.cancelled,and(status.eq.parked,checkout_at.lte.${now}))`);
+    parts.push(`or(status.eq.checked_out,status.eq.cancelled,and(status.eq.parked,checkout_at.lte.${now}${flags ? ",flag.is.null" : ""}))`);
   }
   const term = f.q.trim().replace(/[,()%*\\"]/g, " ").trim();
   if (term) {
@@ -93,7 +94,7 @@ export default function HistoryPage() {
     setLoading(true);
     const id = ++latest.current;
     const from = (page - 1) * pageSize;
-    const run = () => historyQuery({ q, range, showAll }, sort, hasLeftAt.current, true).range(from, from + pageSize - 1);
+    const run = () => withFlags((flags) => historyQuery({ q, range, showAll }, sort, hasLeftAt.current, true, flags).range(from, from + pageSize - 1));
     let { data, error, count } = await run();
     if (error && /left_at/.test(error.message) && hasLeftAt.current) {
       hasLeftAt.current = false;
@@ -125,17 +126,17 @@ export default function HistoryPage() {
     try {
       const all: ParkingRecord[] = [];
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await historyQuery({ q, range, showAll }, sort, hasLeftAt.current, false).range(from, from + 999);
+        const { data, error } = await withFlags((flags) => historyQuery({ q, range, showAll }, sort, hasLeftAt.current, false, flags).range(from, from + 999));
         if (error) throw new Error(error.message);
         all.push(...((data as ParkingRecord[]) ?? []));
         if (!data || data.length < 1000) break;
       }
-      const head = ["Guest", "Confirmation #", "Phone", "Room", "Booked", "Vehicle", "Plate", "State", "Make", "Model", "Color", "Lot", "Status", "Arrived", "Days", "Leaves by", "Left", "Amount paid", "Paid by", "Parking booked on", "Notes"];
+      const head = ["Guest", "Confirmation #", "Phone", "Room", "Booked", "Vehicle", "Plate", "State", "Make", "Model", "Color", "Lot", "Status", "Arrived", "Days", "Leaves by", "Left", "Amount paid", "Paid by", "Parking booked on", "Notes", "Flag"];
       const now = Date.now();
       const lines = all.map((r) => csvRow([
         r.guest_name, r.confirmation_number, r.phone, r.room_number, sourceLabel(r.source), vehicleLabel(r.vehicle_type), r.license_plate, r.plate_state,
         r.make, r.model, r.color, lotName(recordLot(r)), liveStatus(r, now), fmtDateTime(r.arrival_at), r.days,
-        fmtDateTime(r.checkout_at), fmtDateTime(leftAt(r)), r.amount_paid ?? "", r.payment_method ?? "", r.booking_site ?? "", r.notes,
+        fmtDateTime(r.checkout_at), fmtDateTime(leftAt(r)), r.amount_paid ?? "", r.payment_method ?? "", r.booking_site ?? "", r.notes, r.flag === "overstayed" ? "Overstayed" : r.flag ? "Not registered" : "",
       ]));
       const blob = new Blob([[head.join(","), ...lines].join("\n")], { type: "text/csv" });
       const a = document.createElement("a");
@@ -222,7 +223,7 @@ export default function HistoryPage() {
                         <span>
                           <span className="block font-semibold group-hover:text-brand-700">{r.guest_name}</span>
                           <span className="block text-xs text-slate-500">
-                            {sourceLabel(r.source)}
+                            {originLabel(r)}
                             {r.confirmation_number && ` · #${r.confirmation_number}`}
                             {r.room_number && ` · Room ${r.room_number}`}
                           </span>
@@ -241,6 +242,7 @@ export default function HistoryPage() {
                     <td className="whitespace-nowrap px-3 py-3">{s === "parked" || s === "upcoming" ? <span className="text-slate-300">-</span> : fmtDateTime(leftAt(r))}</td>
                     <td className="px-5 py-3">
                       <span className={`chip ${st.cls}`}><span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} /> {st.text}</span>
+                      {activeFlag(r) && <div className="mt-1"><FlagChip flag={r.flag} /></div>}
                     </td>
                   </tr>
                 );

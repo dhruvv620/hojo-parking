@@ -7,6 +7,7 @@ import { csvRow } from "@/lib/csv";
 import { useBookingSites, type BookingSite } from "@/lib/useBookingSites";
 import { siteKey } from "@/components/SiteInput";
 import { useToast } from "@/components/Toast";
+import { withFlags } from "@/lib/flags";
 import { LOT_CAPACITY } from "@/lib/config";
 import { analyse, siteColors, type Analysis, type LiveRow } from "@/lib/forecast";
 import { Forecast, Trends } from "./Growth";
@@ -52,14 +53,17 @@ function periodRange(id: PeriodId, now: Date): { from: Date | null; prevFrom: Da
   return { from: null, prevFrom: null, prevTo: null, vs: "" };
 }
 
-/** Every checked-in car (parked or left) that arrived in [from, to). */
+/** Every checked-in car (parked or left) that arrived in [from, to). Cars nobody checked in aren't bookings, so they are left out. */
 async function fetchCars(from: Date | null, to: Date): Promise<Row[]> {
   const all: Row[] = [];
   for (let start = 0; start < 50_000; start += 1000) {
-    let q = supabaseBrowser().from("parking_records").select("id, booking_site, arrival_at, days, lot, location")
-      .in("status", ["parked", "checked_out"]).lt("arrival_at", to.toISOString());
-    if (from) q = q.gte("arrival_at", from.toISOString());
-    const { data, error } = await q.order("arrival_at").order("id").range(start, start + 999);
+    const carsQuery = () => {
+      const q = supabaseBrowser().from("parking_records").select("id, booking_site, arrival_at, days, lot, location")
+        .in("status", ["parked", "checked_out"]).lt("arrival_at", to.toISOString());
+      return from ? q.gte("arrival_at", from.toISOString()) : q;
+    };
+    const { data, error } = await withFlags((flags) => (flags ? carsQuery().or("flag.is.null,flag.neq.unregistered") : carsQuery())
+      .order("arrival_at").order("id").range(start, start + 999));
     if (error) {
       // before update 17 there is no booking_site column: count every car as not recorded
       if (/booking_site/.test(error.message)) {
@@ -85,10 +89,14 @@ async function fetchCars(from: Date | null, to: Date): Promise<Row[]> {
 async function fetchLive(): Promise<LiveRow[]> {
   const all: LiveRow[] = [];
   for (let start = 0; ; start += 1000) {
-    const { data, error } = await supabaseBrowser().from("parking_records").select("id, status, arrival_at, checkout_at, location, lot")
-      .in("status", ["parked", "reserved"]).gte("checkout_at", new Date().toISOString()).order("arrival_at").order("id").range(start, start + 999);
+    const { data, error } = await withFlags((flags) => {
+      const q = supabaseBrowser().from("parking_records").select(flags ? "id, status, arrival_at, checkout_at, location, lot, flag" : "id, status, arrival_at, checkout_at, location, lot")
+        .in("status", ["parked", "reserved"]);
+      const soon = new Date().toISOString();
+      return (flags ? q.or(`checkout_at.gte.${soon},flag.not.is.null`) : q.gte("checkout_at", soon)).order("arrival_at").order("id").range(start, start + 999);
+    });
     if (error) throw new Error(error.message);
-    all.push(...((data ?? []) as LiveRow[]));
+    all.push(...((data ?? []) as unknown as LiveRow[]));
     if (!data || data.length < 1000) return all;
   }
 }

@@ -46,6 +46,24 @@ export function checkOutNow(r: ParkingRecord) {
   return update(r.id, { status: "checked_out" });
 }
 
+/** The car's time is over but it is still in the lot: count it again until someone checks it out. */
+export async function flagOverstayed(r: ParkingRecord): Promise<Result> {
+  // the same car may have been checked in again since
+  const key = (p: string) => p.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const { data, error } = await table().select("*").eq("status", "parked").neq("id", r.id)
+    .or(`flag.not.is.null,checkout_at.gt.${new Date().toISOString()}`);
+  if (error) return { ok: false, error: /\bflag\b/.test(error.message) ? "Run update 21 in Supabase first, then refresh this page." : error.message };
+  const twin = (data as ParkingRecord[]).find((x) => key(x.license_plate) === key(r.license_plate) && (!x.plate_state || !r.plate_state || x.plate_state === r.plate_state));
+  if (twin) return { ok: false, error: `${r.license_plate} is already counted in ${lotName(recordLot(twin))} (${twin.guest_name}).` };
+  return update(r.id, { status: "parked", flag: "overstayed", change_note: "Flagged as overstayed: still in the lot" });
+}
+
+/** Flagged by mistake: the car goes back to checked out at its planned time. */
+export const removeFlag = (r: ParkingRecord) => update(r.id, { flag: null, change_note: "Overstayed flag removed" });
+
+/** Days to add so an overstayed car's new check-out is in the future. */
+export const daysToCatchUp = (r: ParkingRecord) => Math.max(1, Math.ceil((Date.now() - new Date(r.checkout_at).getTime()) / DAY));
+
 /** Add days. Works for parked cars and for cars that just auto checked out. */
 export function extend(r: ParkingRecord, addDays: number) {
   let days = r.days + addDays;
@@ -116,6 +134,7 @@ export async function undoTo(before: ParkingRecord, opts?: { voidPayment?: boole
     days: before.days,
     lot: before.lot,
     location: before.location,
+    ...("flag" in before ? { flag: before.flag ?? null } : {}),
     change_note: "Undo",
   });
   if (!res.ok && isLotFullError(res.error)) return { ok: false, error: `Could not undo: ${lotName("lot1")} is full now.` };
