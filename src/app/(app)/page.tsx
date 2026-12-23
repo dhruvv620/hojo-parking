@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRightLeft, ArrowUpDown, Building2, CalendarClock, CalendarRange, CalendarDays, CarFront, CircleHelp, Clock, Ellipsis, Flag, FlagOff, LogIn, LogOut,
-  Pencil, Plus, Search, SquareParking, TriangleAlert, Undo2, X,
+  Pencil, Plus, Printer, Search, SquareParking, TriangleAlert, Undo2, X,
 } from "lucide-react";
 import { useParking } from "@/lib/useParking";
 import { LOT_CAPACITY } from "@/lib/config";
@@ -18,6 +18,8 @@ import { LOTS, lotName, recordLot, type LotId } from "@/lib/lots";
 import { UpdateStayDialog } from "@/components/UpdateStayDialog";
 import { NewDeviceNotice } from "@/components/NewDeviceNotice";
 import { useRun, useToast } from "@/components/Toast";
+import { LotFilter, lotsLabel } from "@/components/LotFilter";
+import { usePrintList } from "@/components/PrintList";
 import { useLotsFull } from "@/lib/useLotsFull";
 import { useConfirm } from "@/components/ui/Confirm";
 import { Menu, Portal, Select } from "@/components/ui/Dropdown";
@@ -322,7 +324,8 @@ function ParkedTable({ parked, now, lotFull, onCheckOut, onUpdateStay, onMove, o
 }) {
   const router = useRouter();
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<"all" | LotId>("all");
+  const [lots, setLots] = useState<LotId[]>([]); // empty = every lot
+  const { print, sheet } = usePrintList();
   const [sort, setSortState] = useState<SortKey>("leaves_asc");
   useEffect(() => { setSortState(loadSort("hojo.dash.sort", "leaves_asc", DASH_SORTS)); }, []);
   const setSort = (k: SortKey) => { setSortState(k); saveSort("hojo.dash.sort", k); };
@@ -330,27 +333,22 @@ function ParkedTable({ parked, now, lotFull, onCheckOut, onUpdateStay, onMove, o
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
     return parked
-      .filter((r) => tab === "all" || recordLot(r) === tab)
+      .filter((r) => { const l = recordLot(r); return lots.length === 0 || (!!l && lots.includes(l)); })
       .filter((r) =>
         !s ||
         [r.guest_name, r.license_plate, r.confirmation_number, r.make, r.model, r.color, r.room_number, r.phone]
           .some((v) => v?.toLowerCase().includes(s)),
       );
-  }, [parked, q, tab]);
+  }, [parked, q, lots]);
   const sorted = useMemo(() => sortRecords(rows, sort), [rows, sort]);
-
-  const count = (l: LotId) => parked.filter((r) => recordLot(r) === l).length;
 
 
   return (
     <section className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 p-5">
         <SectionTitle icon={<CarFront />} title="Cars here now" />
-        <Segmented value={tab} onChange={setTab}
-          options={[
-            { value: "all", label: "All", count: parked.length },
-            ...LOTS.map((l) => ({ value: l.id, label: l.id === "hotel" ? "Hotel" : l.name, count: count(l.id) })),
-          ]} />
+        <LotFilter value={lots} onChange={setLots} counts={lotCounts} total={parked.length} />
+        {sheet}
         <div className="flex w-full flex-col gap-2 sm:ml-auto sm:w-auto sm:flex-row">
         <Select value={sort} onChange={setSort} ariaLabel="Sort cars" icon={<ArrowUpDown className="h-4 w-4" />}
           className="h-10 w-full shrink-0 text-sm sm:w-auto"
@@ -366,6 +364,10 @@ function ParkedTable({ parked, now, lotFull, onCheckOut, onUpdateStay, onMove, o
             </button>
           )}
         </div>
+        <button className="btn-secondary h-10 shrink-0" disabled={rows.length === 0} title="Print the cars shown, grouped by lot"
+          onClick={() => print({ kind: "here", title: "Cars here now", rows: sorted, filters: [lotsLabel(lots), ...(q.trim() ? [`Search: "${q.trim()}"`] : [])] })}>
+          <Printer /> Print ({rows.length})
+        </button>
         </div>
       </div>
 
@@ -469,29 +471,6 @@ function ParkedTable({ parked, now, lotFull, onCheckOut, onUpdateStay, onMove, o
         </div>
       )}
     </section>
-  );
-}
-
-function Segmented<T extends string>({ value, onChange, options }: {
-  value: T; onChange: (v: T) => void; options: { value: T; label: string; count: number }[];
-}) {
-  return (
-    <div role="tablist" className="flex max-w-full overflow-x-auto rounded-xl bg-slate-100 p-1 [scrollbar-width:none]">
-      {options.map((o) => {
-        const active = o.value === value;
-        return (
-          <button key={o.value} role="tab" aria-selected={active} onClick={() => onChange(o.value)}
-            className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition-all duration-200 ${
-              active ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
-            }`}>
-            {o.label}
-            <span className={`rounded-md px-1.5 text-xs tabular-nums transition-colors ${active ? "bg-brand-50 text-brand-700" : "bg-slate-200/70 text-slate-500"}`}>
-              {o.count}
-            </span>
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

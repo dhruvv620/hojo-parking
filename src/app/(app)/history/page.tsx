@@ -6,9 +6,12 @@ import { csvRow } from "@/lib/csv";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { activeFlag, carLabel, leftAt, liveStatus, originLabel, sourceLabel, type ParkingRecord } from "@/lib/types";
 import { withFlags } from "@/lib/flags";
-import { lotName, recordLot, vehicleLabel } from "@/lib/lots";
-import { ArrowUpDown, CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, History, LoaderCircle, Search, X } from "lucide-react";
+import { lotName, recordLot, vehicleLabel, type LotId } from "@/lib/lots";
+import { ArrowUpDown, CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, History, LoaderCircle, Printer, Search, X } from "lucide-react";
 import { useToast } from "@/components/Toast";
+import { LotFilter, lotsLabel } from "@/components/LotFilter";
+import { usePrintList } from "@/components/PrintList";
+import { useConfirm } from "@/components/ui/Confirm";
 import { Select } from "@/components/ui/Dropdown";
 import { Switch } from "@/components/ui/Switch";
 import { SortHeader } from "@/components/ui/SortHeader";
@@ -36,7 +39,7 @@ const ORDER: Partial<Record<SortKey, { col: string; asc: boolean }[]>> = {
   lot: [{ col: "lot", asc: true }, { col: "arrival_at", asc: false }],
 };
 
-type Filters = { q: string; range: number; showAll: boolean };
+type Filters = { q: string; range: number; showAll: boolean; lots: LotId[] };
 
 /** Builds the History query: filters + sort. Same for the table and the CSV download. */
 function historyQuery(f: Filters, sort: SortKey, hasLeftAt: boolean, count: boolean, flags: boolean) {
@@ -46,6 +49,11 @@ function historyQuery(f: Filters, sort: SortKey, hasLeftAt: boolean, count: bool
   if (!f.showAll) {
     // only stays that are over: manual check-out, auto check-out, or cancelled
     parts.push(`or(status.eq.checked_out,status.eq.cancelled,and(status.eq.parked,checkout_at.lte.${now}${flags ? ",flag.is.null" : ""}))`);
+  }
+  if (f.lots.length) {
+    // old records can have an earlier lot name, or only "inside" (= Lot 1)
+    const names = f.lots.flatMap((l) => (l === "lot1" ? ["lot1", "fenced"] : l === "lot2" ? ["lot2", "lot401"] : [l]));
+    parts.push(f.lots.includes("lot1") ? `or(lot.in.(${names.join(",")}),and(lot.is.null,location.eq.inside))` : `lot.in.(${names.join(",")})`);
   }
   const term = f.q.trim().replace(/[,()%*\\"]/g, " ").trim();
   if (term) {
@@ -72,11 +80,15 @@ export default function HistoryPage() {
   const [pageSize, setPageSize] = useState(50);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [lots, setLots] = useState<LotId[]>([]); // empty = every lot
+  const { print, sheet } = usePrintList();
+  const [printing, setPrinting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hasLeftAt = useRef(true);
   const latest = useRef(0); // ignore answers to older requests (fast clicking)
   const toast = useToast();
+  const confirm = useConfirm();
 
   useEffect(() => {
     setSortState(loadSort("hojo.history.sort", "checkin_desc", HISTORY_SORTS));
@@ -86,7 +98,7 @@ export default function HistoryPage() {
   const changePageSize = (n: number) => { setPageSize(n); try { localStorage.setItem("hojo.history.pageSize", String(n)); } catch { /* ignore */ } };
 
   // any change to search / filters / sort goes back to page 1
-  useEffect(() => { setPage(1); }, [q, range, showAll, sort, pageSize]);
+  useEffect(() => { setPage(1); }, [q, range, showAll, lots, sort, pageSize]);
 
   const pages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -94,7 +106,7 @@ export default function HistoryPage() {
     setLoading(true);
     const id = ++latest.current;
     const from = (page - 1) * pageSize;
-    const run = () => withFlags((flags) => historyQuery({ q, range, showAll }, sort, hasLeftAt.current, true, flags).range(from, from + pageSize - 1));
+    const run = () => withFlags((flags) => historyQuery({ q, range, showAll, lots }, sort, hasLeftAt.current, true, flags).range(from, from + pageSize - 1));
     let { data, error, count } = await run();
     if (error && /left_at/.test(error.message) && hasLeftAt.current) {
       hasLeftAt.current = false;
@@ -111,7 +123,7 @@ export default function HistoryPage() {
       setTotal(count ?? 0);
     }
     setLoading(false);
-  }, [q, range, showAll, sort, page, pageSize]);
+  }, [q, range, showAll, lots, sort, page, pageSize]);
 
   useEffect(() => {
     const t = setTimeout(load, 200);
@@ -120,17 +132,34 @@ export default function HistoryPage() {
 
   useEffect(() => { if (page > pages) setPage(pages); }, [page, pages]);
 
-  /** CSV of every matching record (all pages), in the chosen order. */
+  /** Every matching record (all pages), in the chosen order. */
+  async function fetchAll() {
+    const all: ParkingRecord[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await withFlags((flags) => historyQuery({ q, range, showAll, lots }, sort, hasLeftAt.current, false, flags).range(from, from + 999));
+      if (error) throw new Error(error.message);
+      all.push(...((data as ParkingRecord[]) ?? []));
+      if (!data || data.length < 1000) return all;
+    }
+  }
+
+  async function printAll() {
+    if (total > 500 && !(await confirm({ title: `Print ${total.toLocaleString()} records?`, message: `That is about ${Math.ceil(total / 30)} pages. Pick a lot or a shorter date range for fewer.`, confirmText: "Print" }))) return;
+    setPrinting(true);
+    try {
+      const range_ = RANGES.find((r) => r.days === range)?.label ?? "";
+      print({ kind: "history", title: "History", rows: await fetchAll(), filters: [lotsLabel(lots), range_, ...(q.trim() ? [`Search: "${q.trim()}"`] : []), ...(showAll ? ["Includes cars still here"] : [])] });
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+    setPrinting(false);
+  }
+
+  /** CSV of every matching record. */
   async function exportCsv() {
     setExporting(true);
     try {
-      const all: ParkingRecord[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await withFlags((flags) => historyQuery({ q, range, showAll }, sort, hasLeftAt.current, false, flags).range(from, from + 999));
-        if (error) throw new Error(error.message);
-        all.push(...((data as ParkingRecord[]) ?? []));
-        if (!data || data.length < 1000) break;
-      }
+      const all = await fetchAll();
       const head = ["Guest", "Confirmation #", "Phone", "Room", "Booked", "Vehicle", "Plate", "State", "Make", "Model", "Color", "Lot", "Status", "Arrived", "Days", "Leaves by", "Left", "Amount paid", "Paid by", "Parking booked on", "Notes", "Flag"];
       const now = Date.now();
       const lines = all.map((r) => csvRow([
@@ -162,7 +191,11 @@ export default function HistoryPage() {
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">History</h1>
           <p className="mt-1 text-sm text-slate-500">Every car that has come and gone.</p>
         </div>
-        <button className="btn-secondary ml-auto" onClick={exportCsv} disabled={total === 0 || exporting}>
+        <button className="btn-secondary ml-auto" onClick={printAll} disabled={total === 0 || printing || loading}>
+          {printing ? <LoaderCircle className="animate-spin" /> : <Printer />} Print{total > 0 && ` (${total.toLocaleString()})`}
+        </button>
+        {sheet}
+        <button className="btn-secondary" onClick={exportCsv} disabled={total === 0 || exporting}>
           {exporting ? <LoaderCircle className="animate-spin" /> : <Download />}
           {exporting ? "Preparing..." : `Download CSV${total > 0 ? ` (${total.toLocaleString()})` : ""}`}
         </button>
@@ -184,6 +217,7 @@ export default function HistoryPage() {
           options={RANGES.map((r) => ({ value: r.days, label: r.label, description: r.description }))} />
         <Select value={sort} onChange={setSort} icon={<ArrowUpDown className="h-4 w-4" />} className="w-60" ariaLabel="Sort"
           options={HISTORY_SORTS.map((k) => ({ value: k, ...SORT_LABELS[k] }))} />
+        <LotFilter value={lots} onChange={setLots} />
         <Switch checked={showAll} onChange={setShowAll} label="Include cars still here" />
         <span className="ml-auto text-sm tabular-nums text-slate-500">
           {loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : `${total.toLocaleString()} record${total === 1 ? "" : "s"}`}
