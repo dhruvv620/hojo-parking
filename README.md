@@ -119,6 +119,8 @@ If you set up the database before an update was released, run the matching file 
 - `supabase/update-19-checkin-date.sql`: the guest form asks for a **check-in** date (today, or yesterday if the guest arrived after midnight) next to the check-out date. Days count from the check-in day. Future check-in days are refused so the form can't be filled in before arriving.
 - `supabase/update-20-any-checkin-date.sql`: the check-in date can be **any day** (up to 60 days back or a year ahead). A past day backfills the stay. A future day is saved as a **reservation** (no spot used); when that car arrives and fills in the form again with the same plate, the reservation becomes the parked car.
 
+**Lot filter and Print:** in "Cars here now" and in History, tick one lot or any mix (nothing ticked = all lots), then press **Print**. It prints every car that matches the filters, grouped by lot. No database update needed.
+
 Run `supabase/update-21-flags-and-lot-sizes.sql` for the lot sizes and the two flags:
 
 - **Overstayed** (red): the paid time is over but the car is still in the lot. Press **Overstayed** next to it in "Checked out", or on the car's page. It counts in its lot until someone checks it out, or its stay is extended past now.

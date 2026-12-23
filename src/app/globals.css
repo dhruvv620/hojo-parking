@@ -566,3 +566,21 @@ body {
   --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894; --viz-4: #f2a600; --viz-5: #ee7fac; --viz-6: #008a17; --viz-7: #6a4ce2;
   --viz-none: #94a3b8; --viz-soft: #a9c8f0; --viz-rest: #dbe3ee; --viz-surface: #fff;
 }
+
+/* Printed car lists (Cars here now, History): only the list goes on paper. */
+.print-list { display: none; }
+@media print {
+  .printing-list body > *:not(.print-list) { display: none !important; }
+  .printing-list, .printing-list body { background: #fff !important; }
+  .print-list { display: block; color: #000; font-size: 10pt; line-height: 1.3; }
+  .print-list h1 { font-size: 15pt; font-weight: 700; }
+  .print-list p { margin-top: 3pt; white-space: pre-wrap; }
+  .print-list table { width: 100%; margin-top: 12pt; border-collapse: collapse; table-layout: fixed; }
+  .print-list thead { display: table-header-group; }
+  .print-list tr { break-inside: avoid; }
+  .print-list th { padding: 3pt 4pt; text-align: left; font-size: 8.5pt; border-bottom: 1pt solid #000; }
+  .print-list th.lot { padding-left: 0; font-size: 12pt; border: 0; }
+  .print-list td { padding: 3.5pt 4pt; vertical-align: top; overflow-wrap: anywhere; border-bottom: 0.5pt solid #bbb; }
+  .print-list small { display: block; font-size: 8.5pt; }
+  .print-list .box { display: inline-block; width: 10pt; height: 10pt; border: 1pt solid #000; }
+}
