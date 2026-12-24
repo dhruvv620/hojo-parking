@@ -159,10 +159,10 @@ export default function Dashboard() {
                     options={DASH_SORTS.map((k) => ({ value: k, ...SORT_LABELS[k] }))} />
                 )}
                 {inLots && <button type="button" className="btn-secondary btn-sm" onClick={() => setSpots(!spots)}>{spots ? <><List /> List</> : <><LayoutGrid /> Spots</>}</button>}
-                <button type="button" className="btn-secondary btn-sm" disabled={rows.length === 0} title="Print the cars shown, grouped by lot"
+                <button type="button" className="btn-secondary btn-sm btn-icon" disabled={rows.length === 0} title="Print the cars shown, grouped by lot"
                   onClick={() => print({ kind: inLots ? "here" : "history", title: inLots ? "Cars here now" : "Checked out", rows,
                     filters: [lotsLabel(lots), ...(shown === "all" || shown === "left" ? [] : [`${TABS.find((t) => t.id === shown)!.label} only`]), ...(q.trim() ? [`Search: "${q.trim()}"`] : [])] })}>
-                  <Printer /> <span className="max-sm:sr-only">Print</span>
+                  <Printer /> <span className="sr-only">Print</span>
                 </button>
               </div>
             </div>
