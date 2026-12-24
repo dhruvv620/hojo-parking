@@ -185,7 +185,7 @@ export default function HistoryPage() {
   const last = Math.min(total, page * pageSize);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" data-wide>
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <h1 className="text-[26px] font-bold leading-tight tracking-tight">History</h1>

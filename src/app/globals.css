@@ -69,6 +69,13 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* a hand on everything that can be clicked */
+@layer base {
+  a[href], button, select, summary, label[for], [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="option"], [role="menuitem"],
+  input:is([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="file"]) { cursor: pointer; }
+  button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+}
+
 ::selection {
   background: var(--color-brand-100);
 }
@@ -586,3 +593,14 @@ body {
 /* tabs that scroll sideways on phones, without a scrollbar */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Big monitors (front desk): larger text in the car list */
+@media screen and (min-width: 1600px) {
+  #cars-here table { font-size: 17px; }
+  #cars-here td { padding-top: 0.8rem; padding-bottom: 0.8rem; }
+  #cars-here .text-\[13px\], #cars-here .text-sm, #cars-here .btn-sm { font-size: 15px; }
+  #cars-here .text-\[15px\] { font-size: 17px; }
+  #cars-here .btn-sm { height: 2.5rem; }
+  #cars-here .btn-icon.btn-sm { width: 2.5rem; }
+  #cars-here [role="tab"] { font-size: 17px; }
+}

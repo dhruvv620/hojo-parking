@@ -124,7 +124,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" data-wide>
       <h1 className="sr-only">Dashboard</h1>
       <NewDeviceNotice />
 
@@ -135,7 +135,7 @@ export default function Dashboard() {
       )}
       <LotsPanel counts={p.lotCounts} picked={lots} onPick={pickLot} />
 
-      <div className={car ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]" : ""}>
+      <div className={car ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px] min-[1600px]:grid-cols-[minmax(0,1fr)_400px]" : ""}>
         <section id="cars-here" className="card min-w-0 scroll-mt-4 overflow-hidden" aria-label="Cars">
           <div role="tablist" aria-label="Cars" className="no-scrollbar flex gap-1 overflow-x-auto border-b border-slate-200 px-2 sm:px-3">
             {TABS.filter((t) => t.id !== "nolot" || p.byLot.none.length > 0).map((t) => {
@@ -249,7 +249,7 @@ function useOlderCars(q: string) {
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-5" aria-busy="true" aria-label="Loading">
+    <div className="space-y-5" data-wide aria-busy="true" aria-label="Loading">
       <div className="skeleton h-56" />
       <div className="skeleton h-96" />
     </div>
