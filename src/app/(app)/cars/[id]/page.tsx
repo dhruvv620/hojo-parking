@@ -107,11 +107,11 @@ export default function EditCarPage() {
 
       {/* Header card */}
       <div className="card mt-3 overflow-hidden">
-        <div className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
-          <Avatar name={record.guest_name} size="lg" tone={flag ? (flag === "overstayed" ? "red" : "violet") : s === "upcoming" ? "violet" : s === "parked" ? "brand" : "slate"} />
+        <div className="flex items-start gap-3 p-4 sm:items-center sm:gap-4 sm:p-6">
+          <span className="hidden sm:block"><Avatar name={record.guest_name} size="lg" tone={flag ? (flag === "overstayed" ? "red" : "violet") : s === "upcoming" ? "violet" : s === "parked" ? "brand" : "slate"} /></span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-2xl font-bold tracking-tight">{record.guest_name}</h1>
+              <h1 className="min-w-0 break-words text-2xl font-bold leading-tight tracking-tight">{record.guest_name}</h1>
               <span className={`chip ${STATUS[s].cls}`}>
                 <span className={`h-1.5 w-1.5 rounded-full ${STATUS[s].dot}`} /> {STATUS[s].text}
               </span>
@@ -120,7 +120,7 @@ export default function EditCarPage() {
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
               <Plate plate={record.license_plate} state={record.plate_state} />
               <span className="flex items-center gap-1">
-                {record.vehicle_type && <VehicleIcon type={record.vehicle_type} className="h-4 w-4 text-slate-400" />}
+                {record.vehicle_type && <VehicleIcon type={record.vehicle_type} className="h-4 w-4 shrink-0 text-slate-400" />}
                 {carLabel(record)}
               </span>
               {record.status !== "reserved" && <LotChip lot={recordLot(record)} />}
@@ -134,8 +134,8 @@ export default function EditCarPage() {
               )}
             </div>
           </div>
-          <Link href={`/cars/${record.id}/receipt`} className="btn-secondary"><Receipt /> Receipt</Link>
-          <Menu label="More" triggerClassName="btn-secondary btn-icon" items={[
+          <Link href={`/cars/${record.id}/receipt`} className="btn-secondary shrink-0 max-sm:!w-11 max-sm:!px-0" title="Receipt"><Receipt /> <span className="max-sm:sr-only">Receipt</span></Link>
+          <Menu label="More" triggerClassName="btn-secondary btn-icon shrink-0" items={[
             { label: "Remove overstayed flag", icon: <FlagOff />, hidden: flag !== "overstayed", onSelect: () => act(removeFlag(r), "Flag removed. The car no longer counts.", true) },
             { label: "Delete record", icon: <Trash2 />, danger: true, onSelect: remove },
           ]}>
@@ -144,7 +144,7 @@ export default function EditCarPage() {
         </div>
 
         {/* Quick actions */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3.5 sm:px-6">
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3.5 max-sm:[&>button]:flex-1 max-sm:[&>span]:mb-1 max-sm:[&>span]:w-full sm:px-6">
           {s === "upcoming" && (
             <>
               <span className="mr-auto text-sm text-slate-600">Expected {fmtDateTime(record.arrival_at)}</span>

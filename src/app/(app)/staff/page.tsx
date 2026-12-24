@@ -74,7 +74,7 @@ export default function StaffPage() {
                   <li key={r.user_id} className="flex flex-wrap items-center gap-3 py-3">
                     <Avatar name={r.email} tone="amber" />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold">{r.email}</div>
+                      <div className="break-all font-semibold">{r.email}</div>
                       <div className="text-xs text-slate-500">Account made {fmtDateTime(r.created_at)}</div>
                     </div>
                     <button className="btn-primary btn-sm" onClick={() => set(r, true)}><ShieldCheck /> Approve</button>
@@ -91,7 +91,7 @@ export default function StaffPage() {
                 <li key={r.user_id} className="flex flex-wrap items-center gap-3 py-3">
                   <Avatar name={r.email} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-semibold">{r.email}{r.user_id === me && <span className="ml-2 chip bg-slate-100 text-slate-600">You</span>}</div>
+                    <div className="break-all font-semibold">{r.email}{r.user_id === me && <span className="ml-2 chip bg-slate-100 text-slate-600">You</span>}</div>
                     <div className="text-xs text-slate-500">
                       {r.last_sign_in_at ? `Last signed in ${fmtDateTime(r.last_sign_in_at)}` : "Never signed in"}
                       {r.added_by && ` · approved by ${r.added_by}`}

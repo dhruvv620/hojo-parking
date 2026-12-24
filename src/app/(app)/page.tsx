@@ -169,7 +169,7 @@ export default function Dashboard() {
                   <Select value={sort} onChange={setSort} ariaLabel="Sort cars" icon={<ArrowUpDown className="h-4 w-4" />} className={`btn-sm min-w-0 flex-1 sm:flex-none ${car ? "xl:hidden" : ""}`}
                     options={DASH_SORTS.map((k) => ({ value: k, ...SORT_LABELS[k] }))} />
                 )}
-                {inLots && <button type="button" className="btn-secondary btn-sm" onClick={() => setSpots(!spots)}>{spots ? <><List /> List</> : <><LayoutGrid /> Spots</>}</button>}
+                {inLots && <button type="button" className="btn-secondary btn-sm" onClick={() => setSpots(!spots)}>{spots ? <><List /> <span className="max-[379px]:sr-only">List</span></> : <><LayoutGrid /> <span className="max-[379px]:sr-only">Spots</span></>}</button>}
                 <button type="button" className="btn-secondary btn-sm btn-icon" disabled={rows.length === 0} title="Print the cars shown, grouped by lot"
                   onClick={() => print({ kind: inLots ? "here" : "history", title: inLots ? "Cars here now" : "Checked out", rows,
                     filters: [lotsLabel(lots), ...(shown === "all" || shown === "left" ? [] : [`${TABS.find((t) => t.id === shown)!.label} only`]), ...(q.trim() ? [`Search: "${q.trim()}"`] : [])] })}>
