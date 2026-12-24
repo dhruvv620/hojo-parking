@@ -14,7 +14,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <AppNav />
         <div className="lg:pl-[216px] print:!pl-0">
           <StaffGate>
-            <main className="mx-auto max-w-[1360px] px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-12 lg:pt-5 print:!max-w-none print:!p-0">
+            <main className="mx-auto max-w-[1360px] has-[[data-wide]]:max-w-[2100px] px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-12 lg:pt-5 print:!max-w-none print:!p-0">
               <TopBar />
               {children}
             </main>

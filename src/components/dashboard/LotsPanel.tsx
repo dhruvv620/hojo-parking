@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { CarFront, Truck } from "lucide-react";
 import { LOTS, fullLots, lotById, lotOrderFor, type LotId } from "@/lib/lots";
-import { LotDot } from "@/components/ui/bits";
 import { useLotsFull } from "@/lib/useLotsFull";
 import { lotsLabel } from "@/components/LotFilter";
 
@@ -18,45 +17,51 @@ export function LotsPanel({ counts, picked, onPick }: { counts: Record<LotId, nu
   const car = next("car"), truck = next("truck");
   const none = !car && !truck ? "Every lot is full." : !car ? "No spots left for cars and SUVs." : !truck ? "No spots left for trucks." : null;
 
-  const row = (id: LotId) => {
-    const l = lotById(id)!;
-    const free = l.capacity === null ? null : l.capacity - counts[id];
-    const alone = !l.parent && !LOTS.some((o) => o.parent === id); // no second line under it: the free spots go there
-    return (
-      <div key={id}>
-        <button type="button" onClick={() => onPick(id)} aria-pressed={picked.includes(id)}
-          title={l.parent ? `Show the cars outside the ${lotById(l.parent)!.name} fence` : `Show the cars in ${id === "hotel" ? "the Hotel Lot" : l.name}`}
-          className="flex min-h-9 w-full flex-wrap items-center gap-x-2 rounded-lg px-2 py-1 text-left leading-tight transition-colors hover:bg-slate-100 aria-pressed:bg-brand-50">
-          <span className={`flex items-center gap-2 whitespace-nowrap ${l.parent ? "" : "font-bold"}`}><LotDot lot={id} /> {l.parent ? "Outside" : l.name}</span>
-          <span className={`whitespace-nowrap text-sm font-semibold ${alone ? "ml-auto xl:ml-0 xl:w-full xl:pl-[18px]" : "ml-auto"} ${free === null || free === 0 ? "text-slate-500" : free < 0 ? "text-red-700" : free <= l.capacity! * 0.15 ? "text-amber-700" : "text-emerald-700"}`}>
-            {free === null ? "No limit" : free > 0 ? `${free} free` : free === 0 ? "Full" : `${-free} over`}
-          </span>
-        </button>
-        {(car === id || truck === id) && (
-          <div className="flex flex-wrap gap-1 px-2 pb-1 pt-0.5">
-            {car === id && <NextTag color={l.color} icon={<CarFront />} text="Next car" />}
-            {truck === id && <NextTag color={l.color} icon={<Truck />} text="Next truck" />}
-          </div>
-        )}
-      </div>
-    );
+  /** "18 free", "Full", "2 over" or "No limit". */
+  const status = (id: LotId) => {
+    const size = lotById(id)!.capacity;
+    if (size === null) return <span className="text-slate-600">No limit</span>;
+    const free = size - counts[id];
+    return <span className={free === 0 ? "text-slate-600" : free < 0 ? "text-red-700" : free <= size * 0.15 ? "text-amber-700" : "text-emerald-700"}>{free > 0 ? `${free} free` : free === 0 ? "Full" : `${-free} over`}</span>;
   };
+  const tags = (id: LotId) => (car === id || truck === id) && (
+    <div className="mb-1 mt-1.5 flex flex-wrap gap-1.5">
+      {car === id && <NextTag color={lotById(id)!.color} icon={<CarFront />} text="Next car" />}
+      {truck === id && <NextTag color={lotById(id)!.color} icon={<Truck />} text="Next truck" />}
+    </div>
+  );
 
   return (
     <section className="card overflow-hidden" aria-label="Lots">
-      <div className="grid grid-cols-2 gap-px bg-slate-200 xl:grid-cols-[1.2fr_1.2fr_1fr_1fr] min-[1400px]:grid-cols-[1.12fr_1.12fr_1fr_1fr]">
+      <div className="grid gap-px bg-slate-200 sm:grid-cols-2 xl:grid-cols-[1.02fr_1.02fr_1.02fr_1fr]">
         {LOTS.filter((l) => !l.parent).map((l) => {
           const out = LOTS.find((o) => o.parent === l.id);
+          const on = picked.includes(l.id) || (!!out && picked.includes(out.id));
           return (
-            <div key={l.id} className="flex items-center gap-2 bg-white p-3 max-sm:col-span-2 sm:gap-3 sm:p-4">
-              <button type="button" tabIndex={-1} aria-hidden onClick={() => onPick(l.id)} className="relative h-[76px] w-[76px] shrink-0 rounded-full sm:h-[104px] sm:w-[104px] xl:h-20 xl:w-20 min-[1400px]:h-[104px] min-[1400px]:w-[104px]">
+            <div key={l.id} className={`flex min-w-0 items-center gap-4 px-4 py-3.5 transition-colors sm:p-5 xl:gap-[clamp(12px,1.2vw,26px)] xl:px-[clamp(14px,1.3vw,28px)] xl:py-[clamp(18px,1.45vw,32px)] ${on ? "bg-brand-50" : "bg-white"}`}>
+              <button type="button" tabIndex={-1} aria-hidden onClick={() => onPick(l.id)}
+                className="relative h-24 w-24 shrink-0 rounded-full transition-transform hover:scale-[1.03] sm:h-32 sm:w-32 xl:h-[clamp(94px,calc(13.75vw-80px),206px)] xl:w-[clamp(94px,calc(13.75vw-80px),206px)]">
                 <Circle color={l.color} part={l.capacity === null ? null : counts[l.id] / l.capacity} outside={out ? counts[out.id] / out.capacity! : null} />
                 <span className="absolute inset-0 flex flex-col items-center justify-center leading-none [font-variant-numeric:normal]">
-                  <b className="text-2xl font-bold leading-none tracking-tight sm:text-[29px] xl:text-2xl min-[1400px]:text-[29px]">{counts[l.id]}</b>
-                  <span className="mt-1 text-xs text-slate-500 sm:text-[13px]">{l.capacity === null ? (counts[l.id] === 1 ? "car" : "cars") : `of ${l.capacity}`}</span>
+                  <b className="text-[32px] font-extrabold leading-none tracking-tight sm:text-[42px] xl:text-[clamp(32px,calc(4.7vw-22px),74px)]">{counts[l.id]}</b>
+                  <span className="mt-1 text-[13px] text-slate-600 sm:text-[15px] xl:text-[clamp(13px,0.95vw,19px)]">{l.capacity === null ? (counts[l.id] === 1 ? "car" : "cars") : `of ${l.capacity}`}</span>
                 </span>
               </button>
-              <div className="min-w-0 flex-1 space-y-0.5">{row(l.id)}{out && row(out.id)}</div>
+              <div className="min-w-0 leading-tight">
+                <button type="button" onClick={() => onPick(l.id)} aria-pressed={picked.includes(l.id)} title={`Show the cars in ${l.id === "hotel" ? "the Hotel Lot" : l.name}`}
+                  className="block whitespace-nowrap rounded-md text-left underline-offset-4 hover:underline">
+                  <span className="block text-xl font-bold tracking-tight sm:text-2xl xl:text-[clamp(20px,1.5vw,31px)] xl:leading-tight">{l.name}</span>
+                  <span className="block text-base font-bold sm:text-lg xl:text-[clamp(16px,1.12vw,23px)] xl:leading-snug">{status(l.id)}</span>
+                </button>
+                {tags(l.id)}
+                {out && (
+                  <button type="button" onClick={() => onPick(out.id)} aria-pressed={picked.includes(out.id)} title={`Show the cars outside the ${l.name} fence`}
+                    className="mt-1 block whitespace-nowrap rounded-md py-0.5 text-left text-[15px] underline-offset-4 hover:underline sm:text-base xl:text-[clamp(15px,1vw,20px)] xl:leading-snug">
+                    Outside <b>{status(out.id)}</b>
+                  </button>
+                )}
+                {out && tags(out.id)}
+              </div>
             </div>
           );
         })}
@@ -72,7 +77,7 @@ export function LotsPanel({ counts, picked, onPick }: { counts: Record<LotId, nu
 }
 
 function NextTag({ color, icon, text }: { color: string; icon: React.ReactNode; text: string }) {
-  return <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[13px] font-semibold text-white [&>svg]:h-4 [&>svg]:w-4" style={{ background: `color-mix(in srgb, ${color} 88%, #000)` }}>{icon} {text}</span>;
+  return <span className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-sm font-bold text-white xl:h-[clamp(28px,1.95vw,40px)] xl:gap-2 xl:px-[clamp(9px,0.7vw,14px)] xl:text-[clamp(14px,0.88vw,19px)] [&>svg]:h-[1.35em] [&>svg]:w-[1.35em] xl:max-[1500px]:[&>svg]:hidden" style={{ background: `color-mix(in srgb, ${color} 88%, #000)` }}>{icon} {text}</span>;
 }
 
 /** `part` null = no limit (dotted circle). `outside` null = no spots outside the fence. */
