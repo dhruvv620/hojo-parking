@@ -121,7 +121,7 @@ If you set up the database before an update was released, run the matching file 
 
 **Outside the fence** (run `supabase/update-23-outside-spots.sql`, after update 21): 9 extra spots outside Lot 1 and 4 outside Lot 2, counted on their own. The guest form sends cars and SUVs to Lot 1, then Lot 3, then outside the Lot 1 fence, then outside the Lot 2 fence; trucks to Lot 2, then Lot 3, then outside the Lot 2 fence. When all are full it says to ask the front desk. Guests can't pick an outside spot while a normal one is open. Staff can move a car with the "..." menu or on the car's page.
 
-**Dashboard:** click a lot, or "Outside the fence", to see only its cars. The tabs show cars in the lots, overstayed, not registered, leaving today, arriving, and checked out (with the lot they left from). Click a car to extend, check out or move it. **Spots** shows every spot as a tile. To mark a lot full for guests, open **Guest form**.
+**Dashboard:** each circle shows how many cars are in the lot; the thin inner circle is the spots outside its fence. Click a lot, or "Outside", to see only its cars, or tick any mix of lots above the list. The tabs show cars in the lots, overstayed, not registered, leaving today, arriving, and checked out (with the lot they left from). Click a car to extend, check out or move it. **Spots** shows every spot as a tile. To mark a lot full for guests, open **Guest form**.
 
 **Lot filter and Print:** on the dashboard list and in History, tick one lot or any mix (nothing ticked = all lots), then press **Print**. It prints every car that matches the filters, grouped by lot. No database update needed.
 

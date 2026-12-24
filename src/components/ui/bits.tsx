@@ -24,7 +24,7 @@ export function Avatar({ name, tone = "brand", size = "md" }: { name: string; to
 /** License plate styled like a real plate. */
 export function Plate({ plate, state, size = "md" }: { plate: string; state?: string | null; size?: "md" | "lg" }) {
   return (
-    <span className={`inline-flex items-baseline gap-1.5 whitespace-nowrap rounded-md border-[1.5px] border-slate-300 bg-white font-bold tracking-wide text-slate-900 ${
+    <span className={`inline-flex items-baseline gap-1.5 self-start justify-self-end whitespace-nowrap rounded-md border-[1.5px] border-slate-300 bg-white font-bold tracking-wide text-slate-900 ${
       size === "lg" ? "px-2.5 py-1 text-base" : "px-2 py-0.5 text-[15px]"}`}>
       {plate}
       {state && <span className="text-xs font-medium tracking-normal text-slate-500">{state}</span>}

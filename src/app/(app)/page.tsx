@@ -3,12 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpDown, CarFront, LayoutGrid, List, Printer, TriangleAlert } from "lucide-react";
 import { useParking } from "@/lib/useParking";
-import { LOT_CAPACITY } from "@/lib/config";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { activeFlag, liveStatus, type ParkingRecord } from "@/lib/types";
 import { sameDay } from "@/lib/time";
 import { checkOutNow, daysToCatchUp, flagOverstayed, markArrived, moveToLot, removeFlag, undoTo } from "@/lib/actions";
-import { fullLots, lotName, lotOrderFor, recordLot, type LotId } from "@/lib/lots";
+import { fullLots, lotName, recordLot, type LotId } from "@/lib/lots";
 import { SORT_LABELS, loadSort, saveSort, sortRecords, type SortKey } from "@/lib/sort";
 import { UpdateStayDialog } from "@/components/UpdateStayDialog";
 import { NewDeviceNotice } from "@/components/NewDeviceNotice";
@@ -123,7 +122,6 @@ export default function Dashboard() {
     // on a phone the list is below the lots: go there
     if (window.innerWidth < 768) document.getElementById("cars-here")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
-  const nextForCars = lotOrderFor("car").find((l) => !full.includes(l));
 
   return (
     <div className="space-y-5">
@@ -135,14 +133,7 @@ export default function Dashboard() {
           <TriangleAlert className="h-4 w-4 shrink-0" /> Could not load data: {p.error}
         </div>
       )}
-      {p.isFull && (
-        <div role="status" className="flex items-center gap-3 rounded-lg bg-[#b4231c] px-4 py-3 text-white">
-          <TriangleAlert className="h-5 w-5 shrink-0" />
-          <span><b>Lot 1 is full</b> ({p.inside.length} of {LOT_CAPACITY}). {nextForCars ? <>Cars and SUVs go to <b>{lotName(nextForCars)}</b>.</> : "Every other lot is full too."}</span>
-        </div>
-      )}
-
-      <LotsPanel byLot={p.byLot} counts={p.lotCounts} picked={lots} onPick={pickLot} />
+      <LotsPanel counts={p.lotCounts} picked={lots} onPick={pickLot} />
 
       <div className={car ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]" : ""}>
         <section id="cars-here" className="card min-w-0 scroll-mt-4 overflow-hidden" aria-label="Cars">
@@ -168,10 +159,10 @@ export default function Dashboard() {
                     options={DASH_SORTS.map((k) => ({ value: k, ...SORT_LABELS[k] }))} />
                 )}
                 {inLots && <button type="button" className="btn-secondary btn-sm" onClick={() => setSpots(!spots)}>{spots ? <><List /> List</> : <><LayoutGrid /> Spots</>}</button>}
-                <button type="button" className="btn-secondary btn-sm" disabled={rows.length === 0} title="Print the cars shown, grouped by lot"
+                <button type="button" className="btn-secondary btn-sm btn-icon" disabled={rows.length === 0} title="Print the cars shown, grouped by lot"
                   onClick={() => print({ kind: inLots ? "here" : "history", title: inLots ? "Cars here now" : "Checked out", rows,
                     filters: [lotsLabel(lots), ...(shown === "all" || shown === "left" ? [] : [`${TABS.find((t) => t.id === shown)!.label} only`]), ...(q.trim() ? [`Search: "${q.trim()}"`] : [])] })}>
-                  <Printer /> Print
+                  <Printer /> <span className="sr-only">Print</span>
                 </button>
               </div>
             </div>
