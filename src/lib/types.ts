@@ -32,7 +32,7 @@ export interface ParkingRecord {
   spot_y: number | null;
   /** Which lot the map pin is on: lot1, lot2, lot3 or hotel. */
   spot_map: string | null;
-  /** lot1 (fenced, counts toward the limit), lot2, lot3 or hotel. */
+  /** lot1 (fenced, counts toward the limit), lot2, lot3, hotel, or outside the fence: lot1_out, lot2_out. */
   lot: string | null;
   vehicle_type: "car" | "suv" | "truck" | null;
   /** What the guest paid for the stay (shown on the receipt). */
@@ -104,6 +104,10 @@ export const sourceLabel = (s: Source) => (s === "online" ? "Online" : s === "gu
 export function carLabel(r: Pick<ParkingRecord, "color" | "make" | "model">) {
   return [r.color, r.make, r.model].filter(Boolean).join(" ") || "Car details not entered";
 }
+
+/** Saving an outside spot before update 23 is in the database: say what to do. */
+export const saveError = (message: string) =>
+  /parking_records_lot_check/.test(message) ? "Run update 23 in Supabase first, then you can use the spots outside the fence." : message;
 
 export function isLotFullError(message: string | undefined) {
   return !!message && message.includes("LOT_FULL");

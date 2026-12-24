@@ -88,7 +88,7 @@ export default function QrPage() {
                 : <div className="skeleton aspect-square w-full" />}
             </div>
             <ul className="mx-auto mt-8 max-w-sm space-y-2 text-left">
-              {LOTS.map((l) => (
+              {LOTS.filter((l) => !l.parent).map((l) => (
                 <li key={l.id} className="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-2.5">
                   <span className={`h-3 w-3 shrink-0 rounded-full ${l.dot}`} />
                   <b className="w-20 shrink-0">{l.name}</b>

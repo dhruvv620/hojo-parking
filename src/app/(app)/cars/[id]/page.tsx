@@ -13,7 +13,7 @@ import { useConfirm } from "@/components/ui/Confirm";
 import { usePin } from "@/components/ui/Pin";
 import { Menu } from "@/components/ui/Dropdown";
 import { Avatar, EmptyState, FlagChip, LotChip, Plate, VehicleIcon } from "@/components/ui/bits";
-import { recordLot } from "@/lib/lots";
+import { fullLots, recordLot } from "@/lib/lots";
 import { StayHistory } from "@/components/StayHistory";
 import { UpdateStayDialog } from "@/components/UpdateStayDialog";
 import { ArrowLeft, CalendarRange, CalendarX2, CircleHelp, Clock, Ellipsis, Flag, FlagOff, Globe, LogIn, LogOut, Receipt, SearchX, Trash2, Undo2 } from "lucide-react";
@@ -150,7 +150,7 @@ export default function EditCarPage() {
               <span className="mr-auto text-sm text-slate-600">Expected {fmtDateTime(record.arrival_at)}</span>
               <button className="btn-secondary" onClick={cancel}><CalendarX2 /> Cancel reservation</button>
               <button className="btn-secondary" onClick={() => setStayDialog(0)}><CalendarRange /> Update stay</button>
-              <button className="btn-primary" onClick={() => act(markArrived(record, lot.isFull), "Checked in. Paid days start now.", true)}>
+              <button className="btn-primary" onClick={() => act(markArrived(record, fullLots(lot.lotCounts)), "Checked in. Paid days start now.", true)}>
                 <LogIn /> Guest arrived
               </button>
             </>

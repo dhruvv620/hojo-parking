@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { HOTEL_NAME } from "@/lib/config";
-import { LOTS, VEHICLES, lotById, lotFits, suggestLot, type LotId, type VehicleType } from "@/lib/lots";
+import { LOTS, VEHICLES, lotById, lotFits, lotOrderFor, type LotId, type VehicleType } from "@/lib/lots";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { truckKind, type TruckKind } from "@/lib/truckModels";
 import { isJunkSite, siteKey } from "@/components/SiteInput";
@@ -26,7 +26,7 @@ const daysFromToday = (d: Date) => Math.round((startOfDay(d).getTime() - startOf
 const niceError = (m: string) => m.replace(/^[A-Z_]+:\s*/, "");
 
 /** Lots a guest can pick. The Hotel Lot is for cars and SUVs only. */
-const GUEST_LOTS: LotId[] = ["lot1", "lot2", "lot3", "hotel"];
+const GUEST_LOTS: LotId[] = ["lot1", "lot2", "lot3", "lot1_out", "lot2_out", "hotel"];
 const guestFits = (id: LotId, v: VehicleType) => (id === "hotel" ? v !== "truck" : lotFits(id, v));
 
 /** Pictures guests see, with arrows showing the way in. Falls back to the staff map picture. */
@@ -50,6 +50,7 @@ export function CheckinForm() {
   // whether Lot 1 has room (guests only learn yes/no, never the number of spots)
   const [lot1Open, setLot1Open] = useState(true);
   const [lotsFull, setLotsFull] = useState<LotId[]>([]);
+  const [hasOutside, setHasOutside] = useState(false); // spots outside the fence (update 23)
   const [pick, setPick] = useState<LotId | null>(null);
   const [vehicle, setVehicle] = useState<VehicleType | null>(null);
   const [f, setF] = useState({ name: "", phone: "", plate: "", state: "AZ", make: "", model: "", color: "", confirmation: "", website: "", site: "" });
@@ -75,11 +76,12 @@ export function CheckinForm() {
 
   useEffect(() => {
     if (!token) { setStatus("invalid"); return; }
-    supabaseBrowser().rpc("guest_lot_info", { p_token: token }).then(({ data, error }: { data: { ok: boolean; lot1_open?: boolean; lot1_available?: number; lots_full?: LotId[] } | null; error: unknown }) => {
+    supabaseBrowser().rpc("guest_lot_info", { p_token: token }).then(({ data, error }: { data: { ok: boolean; lot1_open?: boolean; lot1_available?: number; lots_full?: LotId[]; outside?: boolean } | null; error: unknown }) => {
       if (error || !data?.ok) setStatus("invalid");
       else {
         setLot1Open(data.lot1_open ?? (data.lot1_available ?? 1) > 0);
         setLotsFull(data.lots_full ?? []);
+        setHasOutside(!!data.outside);
         setStatus("ready");
       }
     });
@@ -104,13 +106,17 @@ export function CheckinForm() {
   const days = nightsBetween(checkin, checkout);
   // lots this guest may use: allowed for their vehicle, not marked Full by staff,
   // and (Lot 1) not out of spots. Cars & SUVs: Lot 1 / Lot 3; trucks: Lot 2 / Lot 3.
+  // Outside the fence only opens when those are full.
+  const open = (id: LotId) => !lotsFull.includes(id) && !(id === "lot1" && !lot1Open);
+  const inLots = vehicle ? lotOrderFor(vehicle).filter((id) => !lotById(id)!.parent && open(id)) : [];
   const options: LotId[] = vehicle
-    ? GUEST_LOTS.filter((id) => guestFits(id, vehicle) && !lotsFull.includes(id) && !(id === "lot1" && !lot1Open))
+    ? GUEST_LOTS.filter((id) => guestFits(id, vehicle) && open(id) && (!lotById(id)!.parent || (hasOutside && inLots.length === 0)))
     : [];
-  const lot = lotById(pick && options.includes(pick) ? pick : options[0]);
+  // everything but the Hotel Lot is full: nobody is sent there without asking
+  const askDesk = !!vehicle && options.every((id) => id === "hotel");
+  const lot = askDesk ? null : lotById(pick && options.includes(pick) ? pick : options[0]);
   // the lot they'd normally get, for the "ask the front desk" message when nothing is open
-  const usual = vehicle ? lotById(suggestLot(vehicle, !lot1Open)) : null;
-  const askDesk = !!vehicle && options.length === 0;
+  const usual = vehicle ? lotById(lotOrderFor(vehicle)[0]) : null;
   // a pickup or large van entered as Car or SUV: make it a Truck. If they had
   // Lot 1 or the Hotel Lot (no trucks there), move them to Lot 2. Lot 3 takes
   // any vehicle, so that choice stays. The database does the same check.
@@ -235,18 +241,21 @@ export function CheckinForm() {
                 <p className="text-sm text-red-700">{t.towText}</p>
               </div>
             </div>
+            {l?.parent && !done.already && <OutsideNotice t={t} lot={l.parent} />}
             {l ? (
             <div className="rounded-2xl border-2 border-brand-200 bg-brand-50 p-4">
               <div className="text-xs font-bold uppercase tracking-wider text-brand-700">{t.parkIn}</div>
               <div className="mt-1 flex items-center gap-2">
                 <span className={`h-3 w-3 rounded-full ${l.dot}`} />
-                <span className="text-2xl font-extrabold text-slate-900">{t.lotName[l.id]}</span>
+                <span className="text-2xl font-extrabold text-slate-900">{t.lotName[l.parent ?? l.id]}</span>
               </div>
-              <div className="text-sm text-slate-600">{t.lotPlace[l.id]} · {t.lotRule[l.id]}</div>
+              {l.parent && <div className="text-xl font-extrabold leading-tight text-slate-900">{t.outsideFence}</div>}
+              <div className="text-sm text-slate-600">{t.lotPlace[l.id]}{!l.parent && ` · ${t.lotRule[l.id]}`}</div>
               {(() => { const pic = guestPic(l.id); return pic && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={pic.src} alt={t.fromAbove(t.lotName[l.id])} className="mt-3 w-full rounded-xl" style={{ aspectRatio: `${pic.w} / ${pic.h}` }} />
               ); })()}
+              {l.parent && <RedBox t={t} />}
               <div className="mt-3"><DirectionsButtons lot={l.id} size="lg" words={t} /></div>
             </div>
             ) : (
@@ -304,6 +313,7 @@ export function CheckinForm() {
                 <MapPin className="h-3.5 w-3.5" /> {options.length > 1 ? t.chooseWhere : t.parkHere}
                 {switched?.lotChanged && <span className="chip ml-auto bg-amber-100 normal-case tracking-normal text-amber-800">{t.changed}</span>}
               </div>
+              {lot.parent && <div className="mt-2"><OutsideNotice t={t} lot={lot.parent} /></div>}
               {options.length > 1 ? (
                 <div className={`mt-2 grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} role="radiogroup" aria-label={t.chooseLot}>
                   {options.map((id) => {
@@ -353,6 +363,7 @@ export function CheckinForm() {
                   ); })()}
                 </>
               )}
+              {lot.parent && <RedBox t={t} />}
               <div className="mt-3 text-sm text-slate-600"><b className="text-slate-800">{t.lotName[lot.id]}</b> · {t.lotPlace[lot.id]}</div>
               <div className="mt-3"><DirectionsButtons lot={lot.id} words={t} /></div>
             </div>
@@ -362,12 +373,12 @@ export function CheckinForm() {
               <SquareParking className="h-4 w-4 text-slate-400" /> {t.rules}
             </div>
             <ul className="space-y-1.5">
-              {LOTS.map((l) => (
+              {LOTS.filter((l) => !l.parent).map((l) => (
                 <li key={l.id} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition ${!askDesk && lot?.id === l.id ? "bg-brand-50 ring-1 ring-brand-200" : ""}`}>
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${l.dot}`} />
                   <b className="w-20 shrink-0">{t.lotName[l.id]}</b>
                   <span className="flex-1 text-slate-600">{t.lotRule[l.id]}</span>
-                  {lotsFull.includes(l.id) && <span className="chip bg-red-100 text-red-700">{t.full}</span>}
+                  {!open(l.id) && <span className="chip bg-red-100 text-red-700">{t.full}</span>}
                   {!askDesk && lot?.id === l.id && <ArrowRight className="h-4 w-4 text-brand-600" />}
                 </li>
               ))}
@@ -545,6 +556,24 @@ function Input({ id: idPart, label, value, onChange, required, icon, type = "tex
       </div>
       {error && <p className="mt-1 text-xs font-medium text-red-600">{error}</p>}
     </div>
+  );
+}
+
+/** "Lot 1 and Lot 3 are full", above a spot outside the fence. */
+function OutsideNotice({ t, lot }: { t: Words; lot: LotId }) {
+  return (
+    <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-bold text-amber-800">
+      <TriangleAlert className="h-4 w-4 shrink-0" /> {t.bothFull(t.lotName[lot], t.lotName.lot3)}
+    </div>
+  );
+}
+
+/** Under the picture of the outside spots. */
+function RedBox({ t }: { t: Words }) {
+  return (
+    <p className="mt-2 flex items-center gap-2 text-sm font-bold text-red-700">
+      <span className="h-3 w-5 shrink-0 rounded-sm border-[2.5px] border-red-600" /> {t.redBox}
+    </p>
   );
 }
 
