@@ -59,7 +59,7 @@ export const LOTS: {
   },
   {
     id: "lot2_out", name: "Lot 2 (outside)", place: "Outside the Lot 2 fence, inside the red box", rule: "Outside the fence",
-    allowed: ["truck"], capacity: LOT_SIZES.lot2_out, src: "/maps/outside-lot2.webp", w: 816, h: 628, parent: "lot2",
+    allowed: ["car", "suv", "truck"], capacity: LOT_SIZES.lot2_out, src: "/maps/outside-lot2.webp", w: 816, h: 628, parent: "lot2",
     nav: { address: "401 N 41st St, Phoenix, AZ 85008" },
     dot: "border-2 border-orange-500", chip: "bg-white text-orange-700 ring-orange-300",
   },
@@ -99,9 +99,9 @@ export function lotFits(lot: LotId | null, vehicle: VehicleType | null | undefin
   return !l || !vehicle || l.allowed.includes(vehicle);
 }
 
-/** Order the lots fill up: own lot, Lot 3, then outside the fence. */
+/** Order the lots fill up: own lot, Lot 3, then outside the fence (cars: outside Lot 1, then outside Lot 2). */
 export const lotOrderFor = (vehicle: VehicleType | null | undefined): LotId[] =>
-  vehicle === "truck" ? ["lot2", "lot3", "lot2_out"] : ["lot1", "lot3", "lot1_out"];
+  vehicle === "truck" ? ["lot2", "lot3", "lot2_out"] : ["lot1", "lot3", "lot1_out", "lot2_out"];
 
 /** Where a vehicle should park: the first lot in that order that isn't full. All full: Lot 3 (it takes any vehicle; staff see a warning). */
 export function suggestLot(vehicle: VehicleType | null | undefined, full: LotId[]): LotId {

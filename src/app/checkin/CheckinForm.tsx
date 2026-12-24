@@ -109,8 +109,10 @@ export function CheckinForm() {
   // Outside the fence only opens when those are full.
   const open = (id: LotId) => !lotsFull.includes(id) && !(id === "lot1" && !lot1Open);
   const inLots = vehicle ? lotOrderFor(vehicle).filter((id) => !lotById(id)!.parent && open(id)) : [];
+  // the one outside spot to offer: the first that still has room
+  const outside = vehicle && hasOutside && inLots.length === 0 ? lotOrderFor(vehicle).find((id) => lotById(id)!.parent && open(id)) : undefined;
   const options: LotId[] = vehicle
-    ? GUEST_LOTS.filter((id) => guestFits(id, vehicle) && open(id) && (!lotById(id)!.parent || (hasOutside && inLots.length === 0)))
+    ? GUEST_LOTS.filter((id) => guestFits(id, vehicle) && open(id) && (!lotById(id)!.parent || id === outside))
     : [];
   // everything but the Hotel Lot is full: nobody is sent there without asking
   const askDesk = !!vehicle && options.every((id) => id === "hotel");
@@ -241,7 +243,7 @@ export function CheckinForm() {
                 <p className="text-sm text-red-700">{t.towText}</p>
               </div>
             </div>
-            {l?.parent && !done.already && <OutsideNotice t={t} lot={l.parent} />}
+            {l?.parent && !done.already && <OutsideNotice t={t} lot={lotOrderFor(vehicle)[0]} />}
             {l ? (
             <div className="rounded-2xl border-2 border-brand-200 bg-brand-50 p-4">
               <div className="text-xs font-bold uppercase tracking-wider text-brand-700">{t.parkIn}</div>
@@ -313,7 +315,7 @@ export function CheckinForm() {
                 <MapPin className="h-3.5 w-3.5" /> {options.length > 1 ? t.chooseWhere : t.parkHere}
                 {switched?.lotChanged && <span className="chip ml-auto bg-amber-100 normal-case tracking-normal text-amber-800">{t.changed}</span>}
               </div>
-              {lot.parent && <div className="mt-2"><OutsideNotice t={t} lot={lot.parent} /></div>}
+              {lot.parent && <div className="mt-2"><OutsideNotice t={t} lot={lotOrderFor(vehicle)[0]} /></div>}
               {options.length > 1 ? (
                 <div className={`mt-2 grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} role="radiogroup" aria-label={t.chooseLot}>
                   {options.map((id) => {

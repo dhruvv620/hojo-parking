@@ -37,7 +37,7 @@ const ALL_CARS: ListView = { lots: [], flag: null, q: "" };
 function nextForCars(full: LotId[]) {
   const next = lotOrderFor("car").find((l) => l !== "lot1" && !full.includes(l));
   if (!next) return "Lot 3 and the spots outside the fence are full too.";
-  return next === "lot3" ? "Cars and SUVs go to Lot 3." : "Lot 3 is full too. Cars and SUVs park outside the Lot 1 fence.";
+  return next === "lot3" ? "Cars and SUVs go to Lot 3." : `Lot 3 is full too. Cars and SUVs park outside the ${lotName(lotById(next)!.parent)} fence.`;
 }
 
 export default function Dashboard() {
@@ -825,6 +825,7 @@ function RecentlyLeft({ cars, now, onExtend, onFlag }: {
                     <span className="block truncate text-xs text-slate-500">
                       {r.license_plate} · {auto ? "auto" : "manual"} · {fmtDateTime(auto ? r.checkout_at : r.checked_out_at)}
                     </span>
+                    <span className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">Left from <LotChip lot={recordLot(r)} /></span>
                   </span>
                 </Link>
                 <div className="mt-2 flex gap-2 pl-12">
