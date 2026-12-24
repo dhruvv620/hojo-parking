@@ -1,17 +1,26 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --color-brand-50: #eef4ff;
-  --color-brand-100: #dbe6ff;
-  --color-brand-200: #bfd3fe;
-  --color-brand-300: #93b4fd;
-  --color-brand-400: #6090fa;
-  --color-brand-500: #3b6ef5;
-  --color-brand-600: #2554e6;
-  --color-brand-700: #1d43c4;
-  --color-brand-800: #1e3a9e;
-  --color-brand-900: #1e347d;
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-brand-50: #e8f0fa;
+  --color-brand-100: #d3e2f5;
+  --color-brand-200: #aecbec;
+  --color-brand-300: #7faade;
+  --color-brand-400: #4a85cb;
+  --color-brand-500: #1f63c4;
+  --color-brand-600: #1359ab;
+  --color-brand-700: #0e4688;
+  --color-brand-800: #0b396f;
+  --color-brand-900: #0a2e59;
+
+  --color-red-600: #c02b22;
+  --color-violet-600: #6a3fb5;
+  --color-violet-700: #5b34a0;
+
+  /* corners: small and even everywhere */
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.75rem;
 
   --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
 
@@ -42,14 +51,21 @@
   }
 }
 
+/* one colour per lot, used on every page */
+@theme static {
+  --color-lot1: #1f63c4;
+  --color-lot2: #d2660f;
+  --color-lot3: #0c8577;
+  --color-lothotel: #64748b;
+}
+
 html,
 body {
-  color: #0f172a;
-  background-color: #f4f6fb;
+  color: #14202e;
+  background-color: #f5f6f8;
 }
 body {
-  background-image: radial-gradient(1200px 400px at 50% -120px, rgb(59 110 245 / 0.08), transparent 70%);
-  background-repeat: no-repeat;
+  font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -66,10 +82,9 @@ body {
 @layer components {
   /* ---------- surfaces ---------- */
   .card {
-    border-radius: 1rem;
-    border: 1px solid rgb(226 232 240 / 0.8);
+    border-radius: 0.75rem;
+    border: 1px solid #e1e5eb;
     background: #fff;
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.05);
   }
 
   /* ---------- buttons ---------- */
@@ -84,9 +99,9 @@ body {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    height: 2.5rem;
+    height: 2.75rem;
     padding: 0 1rem;
-    border-radius: 0.75rem;
+    border-radius: 0.5rem;
     border: 1px solid transparent;
     font-size: 0.875rem;
     font-weight: 600;
@@ -140,33 +155,19 @@ body {
 
   .btn-primary {
     color: #fff;
-    background: linear-gradient(180deg, var(--color-brand-500), var(--color-brand-600));
-    border-color: var(--color-brand-700);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.18),
-      0 1px 2px rgb(16 24 40 / 0.12),
-      0 4px 12px -4px rgb(37 84 230 / 0.55);
+    background: #1359ab;
   }
   .btn-primary:hover:not(:disabled) {
-    transform: translateY(-1px);
-    background: linear-gradient(180deg, #4a7bf7, var(--color-brand-600));
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.2),
-      0 2px 4px rgb(16 24 40 / 0.12),
-      0 8px 20px -6px rgb(37 84 230 / 0.6);
+    background: #0e4688;
   }
 
   .btn-secondary {
     color: #1e293b;
     background: #fff;
-    border-color: #e2e8f0;
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.05);
+    border-color: #dbe0e7;
   }
   .btn-secondary:hover:not(:disabled) {
-    background: #f8fafc;
-    border-color: #cbd5e1;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 6px rgb(16 24 40 / 0.08);
+    background: #eef0f4;
   }
 
   .btn-ghost {
@@ -182,7 +183,6 @@ body {
     color: #b91c1c;
     background: #fff;
     border-color: #fecaca;
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.05);
   }
   .btn-danger:hover:not(:disabled) {
     background: #fef2f2;
@@ -191,19 +191,16 @@ body {
 
   .btn-danger-solid {
     color: #fff;
-    background: linear-gradient(180deg, #ef4444, #dc2626);
-    border-color: #b91c1c;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 4px 12px -4px rgb(220 38 38 / 0.55);
+    background: #b4231c;
   }
   .btn-danger-solid:hover:not(:disabled) {
-    transform: translateY(-1px);
-    background: linear-gradient(180deg, #f05252, #dc2626);
+    background: #931b15;
   }
 
   .btn-sm {
-    height: 2rem;
+    height: 2.25rem;
     padding: 0 0.75rem;
-    border-radius: 0.625rem;
+    border-radius: 0.5rem;
     font-size: 0.8125rem;
     gap: 0.375rem;
   }
@@ -217,11 +214,11 @@ body {
     font-size: 1rem;
   }
   .btn-icon {
-    width: 2.5rem;
+    width: 2.75rem;
     padding: 0;
   }
   .btn-icon.btn-sm {
-    width: 2rem;
+    width: 2.25rem;
   }
 
   /* ---------- form fields ---------- */
@@ -236,13 +233,12 @@ body {
     width: 100%;
     height: 2.75rem;
     padding: 0 0.875rem;
-    border-radius: 0.75rem;
-    border: 1px solid #e2e8f0;
+    border-radius: 0.5rem;
+    border: 1px solid #b9c2ce;
     background: #fff;
     font-size: 1rem;
-    color: #0f172a;
+    color: #14202e;
     outline: none;
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
     transition: border-color 150ms, box-shadow 150ms, background-color 150ms;
   }
   textarea.input {
@@ -250,21 +246,21 @@ body {
     padding: 0.75rem 0.875rem;
   }
   .input::placeholder {
-    color: #94a3b8;
+    color: #6b7788;
   }
   .input:hover {
-    border-color: #cbd5e1;
+    border-color: #8b97a6;
   }
   .input:focus {
     border-color: var(--color-brand-500);
-    box-shadow: 0 0 0 4px rgb(59 110 245 / 0.14);
+    box-shadow: 0 0 0 4px rgb(19 89 171 / 0.14);
   }
   .input-readonly {
     display: flex;
     align-items: center;
     height: 2.75rem;
     padding: 0 0.875rem;
-    border-radius: 0.75rem;
+    border-radius: 0.5rem;
     border: 1px solid #e2e8f0;
     background: #f8fafc;
     color: #475569;
@@ -276,8 +272,8 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    border-radius: 9999px;
-    padding: 0.125rem 0.625rem;
+    border-radius: 0.375rem;
+    padding: 0.125rem 0.5rem;
     font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.25rem;
@@ -286,8 +282,8 @@ body {
 
   /* ---------- choice tiles (radio-like buttons) ---------- */
   .choice {
-    border-radius: 0.875rem;
-    border: 1px solid #e2e8f0;
+    border-radius: 0.5rem;
+    border: 1px solid #dbe0e7;
     background: #fff;
     text-align: left;
     cursor: pointer;
@@ -303,7 +299,7 @@ body {
   .choice[data-active="true"] {
     border-color: var(--color-brand-500);
     background: var(--color-brand-50);
-    box-shadow: 0 0 0 3px rgb(59 110 245 / 0.14);
+    box-shadow: inset 0 0 0 1px var(--color-brand-500);
   }
   .choice:disabled {
     cursor: not-allowed;
@@ -316,10 +312,9 @@ body {
 
   /* ---------- floating menus ---------- */
   .menu-panel {
-    border-radius: 0.875rem;
-    border: 1px solid rgb(226 232 240 / 0.9);
-    background: rgb(255 255 255 / 0.98);
-    backdrop-filter: blur(8px);
+    border-radius: 0.625rem;
+    border: 1px solid #dbe0e7;
+    background: #fff;
     box-shadow: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 4px 8px -4px rgb(16 24 40 / 0.08);
     padding: 0.375rem;
     animation: var(--animate-pop);
@@ -382,86 +377,87 @@ body {
    ===================================================================== */
 @media screen {
   html[data-theme="dark"] {
+    --color-lot1: #3b83d9; --color-lot2: #e07a26; --color-lot3: #159c8c; --color-lothotel: #8291a6;
     --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05; --viz-5: #e24d8b; --viz-6: #0aac23; --viz-7: #9887ef;
     --viz-none: #64748b; --viz-soft: #2f5380; --viz-rest: #334155; --viz-surface: var(--surface);
     color-scheme: dark;
-    --surface: #121b2d;
-    --color-brand-50: color-mix(in srgb, #3b6ef5 13%, #121b2d);
-    --color-brand-100: color-mix(in srgb, #3b6ef5 20%, #121b2d);
-    --color-brand-200: color-mix(in srgb, #3b6ef5 30%, #121b2d);
-    --color-brand-300: color-mix(in srgb, #3b6ef5 45%, #121b2d);
-    --color-brand-700: color-mix(in srgb, #6090fa 85%, #fff);
-    --color-brand-800: color-mix(in srgb, #6090fa 65%, #fff);
-    --color-brand-900: color-mix(in srgb, #6090fa 50%, #fff);
-    --color-brand-950: color-mix(in srgb, #6090fa 35%, #fff);
-    --color-emerald-50: color-mix(in srgb, #10b981 13%, #121b2d);
-    --color-emerald-100: color-mix(in srgb, #10b981 20%, #121b2d);
-    --color-emerald-200: color-mix(in srgb, #10b981 30%, #121b2d);
-    --color-emerald-300: color-mix(in srgb, #10b981 45%, #121b2d);
+    --surface: #17202b;
+    --color-brand-50: color-mix(in srgb, #3b83d9 13%, #17202b);
+    --color-brand-100: color-mix(in srgb, #3b83d9 20%, #17202b);
+    --color-brand-200: color-mix(in srgb, #3b83d9 30%, #17202b);
+    --color-brand-300: color-mix(in srgb, #3b83d9 45%, #17202b);
+    --color-brand-700: color-mix(in srgb, #6fa8ea 85%, #fff);
+    --color-brand-800: color-mix(in srgb, #6fa8ea 65%, #fff);
+    --color-brand-900: color-mix(in srgb, #6fa8ea 50%, #fff);
+    --color-brand-950: color-mix(in srgb, #6fa8ea 35%, #fff);
+    --color-emerald-50: color-mix(in srgb, #10b981 13%, #17202b);
+    --color-emerald-100: color-mix(in srgb, #10b981 20%, #17202b);
+    --color-emerald-200: color-mix(in srgb, #10b981 30%, #17202b);
+    --color-emerald-300: color-mix(in srgb, #10b981 45%, #17202b);
     --color-emerald-700: color-mix(in srgb, #34d399 85%, #fff);
     --color-emerald-800: color-mix(in srgb, #34d399 65%, #fff);
     --color-emerald-900: color-mix(in srgb, #34d399 50%, #fff);
     --color-emerald-950: color-mix(in srgb, #34d399 35%, #fff);
-    --color-amber-50: color-mix(in srgb, #f59e0b 13%, #121b2d);
-    --color-amber-100: color-mix(in srgb, #f59e0b 20%, #121b2d);
-    --color-amber-200: color-mix(in srgb, #f59e0b 30%, #121b2d);
-    --color-amber-300: color-mix(in srgb, #f59e0b 45%, #121b2d);
+    --color-amber-50: color-mix(in srgb, #f59e0b 13%, #17202b);
+    --color-amber-100: color-mix(in srgb, #f59e0b 20%, #17202b);
+    --color-amber-200: color-mix(in srgb, #f59e0b 30%, #17202b);
+    --color-amber-300: color-mix(in srgb, #f59e0b 45%, #17202b);
     --color-amber-700: color-mix(in srgb, #fbbf24 85%, #fff);
     --color-amber-800: color-mix(in srgb, #fbbf24 65%, #fff);
     --color-amber-900: color-mix(in srgb, #fbbf24 50%, #fff);
     --color-amber-950: color-mix(in srgb, #fbbf24 35%, #fff);
-    --color-red-50: color-mix(in srgb, #ef4444 13%, #121b2d);
-    --color-red-100: color-mix(in srgb, #ef4444 20%, #121b2d);
-    --color-red-200: color-mix(in srgb, #ef4444 30%, #121b2d);
-    --color-red-300: color-mix(in srgb, #ef4444 45%, #121b2d);
+    --color-red-50: color-mix(in srgb, #ef4444 13%, #17202b);
+    --color-red-100: color-mix(in srgb, #ef4444 20%, #17202b);
+    --color-red-200: color-mix(in srgb, #ef4444 30%, #17202b);
+    --color-red-300: color-mix(in srgb, #ef4444 45%, #17202b);
     --color-red-700: color-mix(in srgb, #f87171 85%, #fff);
     --color-red-800: color-mix(in srgb, #f87171 65%, #fff);
     --color-red-900: color-mix(in srgb, #f87171 50%, #fff);
     --color-red-950: color-mix(in srgb, #f87171 35%, #fff);
-    --color-violet-50: color-mix(in srgb, #8b5cf6 13%, #121b2d);
-    --color-violet-100: color-mix(in srgb, #8b5cf6 20%, #121b2d);
-    --color-violet-200: color-mix(in srgb, #8b5cf6 30%, #121b2d);
-    --color-violet-300: color-mix(in srgb, #8b5cf6 45%, #121b2d);
+    --color-violet-50: color-mix(in srgb, #8b5cf6 13%, #17202b);
+    --color-violet-100: color-mix(in srgb, #8b5cf6 20%, #17202b);
+    --color-violet-200: color-mix(in srgb, #8b5cf6 30%, #17202b);
+    --color-violet-300: color-mix(in srgb, #8b5cf6 45%, #17202b);
     --color-violet-700: color-mix(in srgb, #a78bfa 85%, #fff);
     --color-violet-800: color-mix(in srgb, #a78bfa 65%, #fff);
     --color-violet-900: color-mix(in srgb, #a78bfa 50%, #fff);
     --color-violet-950: color-mix(in srgb, #a78bfa 35%, #fff);
-    --color-yellow-50: color-mix(in srgb, #eab308 13%, #121b2d);
-    --color-yellow-100: color-mix(in srgb, #eab308 20%, #121b2d);
-    --color-yellow-200: color-mix(in srgb, #eab308 30%, #121b2d);
-    --color-yellow-300: color-mix(in srgb, #eab308 45%, #121b2d);
+    --color-yellow-50: color-mix(in srgb, #eab308 13%, #17202b);
+    --color-yellow-100: color-mix(in srgb, #eab308 20%, #17202b);
+    --color-yellow-200: color-mix(in srgb, #eab308 30%, #17202b);
+    --color-yellow-300: color-mix(in srgb, #eab308 45%, #17202b);
     --color-yellow-700: color-mix(in srgb, #facc15 85%, #fff);
     --color-yellow-800: color-mix(in srgb, #facc15 65%, #fff);
     --color-yellow-900: color-mix(in srgb, #facc15 50%, #fff);
     --color-yellow-950: color-mix(in srgb, #facc15 35%, #fff);
-    --color-teal-50: color-mix(in srgb, #14b8a6 13%, #121b2d);
-    --color-teal-100: color-mix(in srgb, #14b8a6 20%, #121b2d);
-    --color-teal-200: color-mix(in srgb, #14b8a6 30%, #121b2d);
-    --color-teal-300: color-mix(in srgb, #14b8a6 45%, #121b2d);
+    --color-teal-50: color-mix(in srgb, #14b8a6 13%, #17202b);
+    --color-teal-100: color-mix(in srgb, #14b8a6 20%, #17202b);
+    --color-teal-200: color-mix(in srgb, #14b8a6 30%, #17202b);
+    --color-teal-300: color-mix(in srgb, #14b8a6 45%, #17202b);
     --color-teal-700: color-mix(in srgb, #2dd4bf 85%, #fff);
     --color-teal-800: color-mix(in srgb, #2dd4bf 65%, #fff);
     --color-teal-900: color-mix(in srgb, #2dd4bf 50%, #fff);
     --color-teal-950: color-mix(in srgb, #2dd4bf 35%, #fff);
-    --color-sky-50: color-mix(in srgb, #0ea5e9 13%, #121b2d);
-    --color-sky-100: color-mix(in srgb, #0ea5e9 20%, #121b2d);
-    --color-sky-200: color-mix(in srgb, #0ea5e9 30%, #121b2d);
-    --color-sky-300: color-mix(in srgb, #0ea5e9 45%, #121b2d);
+    --color-sky-50: color-mix(in srgb, #0ea5e9 13%, #17202b);
+    --color-sky-100: color-mix(in srgb, #0ea5e9 20%, #17202b);
+    --color-sky-200: color-mix(in srgb, #0ea5e9 30%, #17202b);
+    --color-sky-300: color-mix(in srgb, #0ea5e9 45%, #17202b);
     --color-sky-700: color-mix(in srgb, #38bdf8 85%, #fff);
     --color-sky-800: color-mix(in srgb, #38bdf8 65%, #fff);
     --color-sky-900: color-mix(in srgb, #38bdf8 50%, #fff);
     --color-sky-950: color-mix(in srgb, #38bdf8 35%, #fff);
-    --color-orange-50: color-mix(in srgb, #f97316 13%, #121b2d);
-    --color-orange-100: color-mix(in srgb, #f97316 20%, #121b2d);
-    --color-orange-200: color-mix(in srgb, #f97316 30%, #121b2d);
-    --color-orange-300: color-mix(in srgb, #f97316 45%, #121b2d);
+    --color-orange-50: color-mix(in srgb, #f97316 13%, #17202b);
+    --color-orange-100: color-mix(in srgb, #f97316 20%, #17202b);
+    --color-orange-200: color-mix(in srgb, #f97316 30%, #17202b);
+    --color-orange-300: color-mix(in srgb, #f97316 45%, #17202b);
     --color-orange-700: color-mix(in srgb, #fb923c 85%, #fff);
     --color-orange-800: color-mix(in srgb, #fb923c 65%, #fff);
     --color-orange-900: color-mix(in srgb, #fb923c 50%, #fff);
     --color-orange-950: color-mix(in srgb, #fb923c 35%, #fff);
-    --color-rose-50: color-mix(in srgb, #f43f5e 13%, #121b2d);
-    --color-rose-100: color-mix(in srgb, #f43f5e 20%, #121b2d);
-    --color-rose-200: color-mix(in srgb, #f43f5e 30%, #121b2d);
-    --color-rose-300: color-mix(in srgb, #f43f5e 45%, #121b2d);
+    --color-rose-50: color-mix(in srgb, #f43f5e 13%, #17202b);
+    --color-rose-100: color-mix(in srgb, #f43f5e 20%, #17202b);
+    --color-rose-200: color-mix(in srgb, #f43f5e 30%, #17202b);
+    --color-rose-300: color-mix(in srgb, #f43f5e 45%, #17202b);
     --color-rose-700: color-mix(in srgb, #fb7185 85%, #fff);
     --color-rose-800: color-mix(in srgb, #fb7185 65%, #fff);
     --color-rose-900: color-mix(in srgb, #fb7185 50%, #fff);
@@ -484,26 +480,23 @@ body {
     --color-slate-50: #f8fafc; --color-slate-100: #f1f5f9; --color-slate-200: #e2e8f0; --color-slate-300: #cbd5e1;
     --color-slate-400: #94a3b8; --color-slate-500: #64748b; --color-slate-600: #475569; --color-slate-700: #334155;
     --color-slate-800: #1e293b; --color-slate-900: #0f172a; --color-slate-950: #020617;
-    --color-brand-50: #eef4ff; --color-brand-100: #dbe6ff; --color-brand-200: #bfd3fe; --color-brand-300: #93b4fd;
-    --color-brand-700: #1d43c4; --color-brand-800: #1e3a9e; --color-brand-900: #1e347d;
+    --color-brand-50: #e8f0fa; --color-brand-100: #d3e2f5; --color-brand-200: #aecbec; --color-brand-300: #7faade;
+    --color-brand-700: #0e4688; --color-brand-800: #0b396f; --color-brand-900: #0a2e59;
   }
 
   html[data-theme="dark"],
   html[data-theme="dark"] body {
     color: #e2e8f0;
-    background-color: #0a1120;
-  }
-  html[data-theme="dark"] body {
-    background-image: radial-gradient(1200px 400px at 50% -120px, rgb(59 110 245 / 0.12), transparent 70%);
+    background-color: #0f151d;
   }
   html[data-theme="dark"] * { scrollbar-color: #334155 transparent; }
-  html[data-theme="dark"] ::selection { background: rgb(59 110 245 / 0.35); }
+  html[data-theme="dark"] ::selection { background: rgb(19 89 171 / 0.35); }
 
   /* white surfaces */
   html[data-theme="dark"] .bg-white:not(.fixed-colors .bg-white) { background-color: var(--surface); }
-  html[data-theme="dark"] .bg-white\/80 { background-color: rgb(18 27 45 / 0.8); }
-  html[data-theme="dark"] .bg-white\/90 { background-color: rgb(18 27 45 / 0.9); }
-  html[data-theme="dark"] .bg-white\/95 { background-color: rgb(18 27 45 / 0.95); }
+  html[data-theme="dark"] .bg-white\/80 { background-color: rgb(23 32 43 / 0.8); }
+  html[data-theme="dark"] .bg-white\/90 { background-color: rgb(23 32 43 / 0.9); }
+  html[data-theme="dark"] .bg-white\/95 { background-color: rgb(23 32 43 / 0.95); }
   html[data-theme="dark"] .ring-white { --tw-ring-color: var(--surface); }
   html[data-theme="dark"] .to-white { --tw-gradient-to: var(--surface); }
 
@@ -512,7 +505,8 @@ body {
     background: var(--surface);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
   }
-  html[data-theme="dark"] .btn-primary { border-color: #1d43c4; }
+  html[data-theme="dark"] .btn-primary { background: #1b66bd; }
+  html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #2674cf; }
   html[data-theme="dark"] .btn-secondary { color: #e2e8f0; background: #1a2438; border-color: #2c3a52; box-shadow: none; }
   html[data-theme="dark"] .btn-secondary:hover:not(:disabled) { background: #222e45; border-color: #3a4a66; }
   html[data-theme="dark"] .btn-ghost { color: #a7b3c4; }
@@ -523,11 +517,11 @@ body {
   html[data-theme="dark"] .input { border-color: #2c3a52; background: #0f1727; color: #f1f5f9; box-shadow: none; }
   html[data-theme="dark"] .input::placeholder { color: #5f6e85; }
   html[data-theme="dark"] .input:hover { border-color: #3a4a66; }
-  html[data-theme="dark"] .input:focus { border-color: var(--color-brand-500); box-shadow: 0 0 0 4px rgb(59 110 245 / 0.25); }
+  html[data-theme="dark"] .input:focus { border-color: var(--color-brand-500); box-shadow: 0 0 0 4px rgb(19 89 171 / 0.25); }
   html[data-theme="dark"] .input-readonly { border-color: #2c3a52; background: #172135; color: #a7b3c4; }
   html[data-theme="dark"] .choice { border-color: #2c3a52; background: #172135; }
   html[data-theme="dark"] .choice:hover:not(:disabled) { border-color: #3a4a66; background: #1c2639; }
-  html[data-theme="dark"] .choice[data-active="true"] { border-color: var(--color-brand-500); background: rgb(59 110 245 / 0.16); }
+  html[data-theme="dark"] .choice[data-active="true"] { border-color: var(--color-brand-500); background: rgb(19 89 171 / 0.16); }
   html[data-theme="dark"] .menu-panel { border-color: #2c3a52; background: rgb(22 32 52 / 0.98); box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.6); }
   html[data-theme="dark"] .menu-item { color: #e2e8f0; }
   html[data-theme="dark"] .menu-item svg { color: #8a97ab; }
@@ -540,6 +534,10 @@ body {
 
   /* the logo has dark letters: put it on a white pill */
   html[data-theme="dark"] .logo-pill { background: #fff; border-radius: 0.625rem; padding: 0.25rem 0.5rem; box-sizing: content-box; }
+  html[data-theme="dark"] .text-brand-600 { color: var(--color-brand-700); }
+  html[data-theme="dark"] .border-brand-600 { border-color: var(--color-brand-700); }
+  /* car pictures have a white background */
+  html[data-theme="dark"] .dark-photo { mix-blend-mode: normal; }
   /* map pictures: soften the glare a little */
   html[data-theme="dark"] .map-image { filter: brightness(0.9); }
 }
@@ -584,3 +582,7 @@ body {
   .print-list small { display: block; font-size: 8.5pt; }
   .print-list .box { display: inline-block; width: 10pt; height: 10pt; border: 1pt solid #000; }
 }
+
+/* tabs that scroll sideways on phones, without a scrollbar */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

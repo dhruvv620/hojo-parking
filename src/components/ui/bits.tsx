@@ -24,10 +24,10 @@ export function Avatar({ name, tone = "brand", size = "md" }: { name: string; to
 /** License plate styled like a real plate. */
 export function Plate({ plate, state, size = "md" }: { plate: string; state?: string | null; size?: "md" | "lg" }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white font-mono font-bold tracking-wider text-slate-800 shadow-[inset_0_-2px_0_rgb(0_0_0/0.04)] ${
-      size === "lg" ? "px-2.5 py-1 text-base" : "px-1.5 py-0.5 text-xs"}`}>
+    <span className={`inline-flex items-baseline gap-1.5 whitespace-nowrap rounded-md border-[1.5px] border-slate-300 bg-white font-bold tracking-wide text-slate-900 ${
+      size === "lg" ? "px-2.5 py-1 text-base" : "px-2 py-0.5 text-[15px]"}`}>
       {plate}
-      {state && <span className="font-sans text-[10px] font-semibold tracking-normal text-slate-400">{state}</span>}
+      {state && <span className="text-xs font-medium tracking-normal text-slate-500">{state}</span>}
     </span>
   );
 }
@@ -41,8 +41,8 @@ export function SectionTitle({ icon, title, sub }: { icon?: React.ReactNode; tit
         </span>
       )}
       <div>
-        <h2 className="text-base font-bold tracking-tight text-slate-900">{title}</h2>
-        {sub && <p className="text-xs text-slate-500">{sub}</p>}
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">{title}</h2>
+        {sub && <p className="text-[13px] text-slate-500">{sub}</p>}
       </div>
     </div>
   );
@@ -74,17 +74,18 @@ export function VehicleIcon({ type, className = "" }: { type: string | null | un
 export function FlagChip({ flag }: { flag: Flag | null | undefined }) {
   if (!flag) return null;
   return flag === "overstayed"
-    ? <span className="chip bg-red-50 text-red-700 ring-1 ring-inset ring-red-200"><FlagIcon className="h-3 w-3" /> Overstayed</span>
-    : <span className="chip bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200"><CircleHelp className="h-3 w-3" /> Not registered</span>;
+    ? <span className="chip bg-red-50 text-red-700"><FlagIcon className="h-3 w-3" /> Overstayed</span>
+    : <span className="chip bg-violet-50 text-violet-700"><CircleHelp className="h-3 w-3" /> Not registered</span>;
 }
 
-/** Small coloured badge with the lot name. */
+/** Small square in the lot's colour. */
+export function LotDot({ lot, className = "" }: { lot: string | null | undefined; className?: string }) {
+  return <span aria-hidden className={`inline-block h-2.5 w-2.5 shrink-0 rounded-[3px] ${lotById(lot)?.dot ?? "bg-slate-300"} ${className}`} />;
+}
+
+/** The lot's colour and name. */
 export function LotChip({ lot }: { lot: string | null | undefined }) {
   const l = lotById(lot);
-  if (!l) return <span className="chip bg-amber-100 text-amber-800 ring-1 ring-inset ring-amber-200">Needs a lot</span>;
-  return (
-    <span className={`chip ring-1 ring-inset ${l.chip}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${l.dot}`} /> {l.name}
-    </span>
-  );
+  if (!l) return <span className="chip bg-amber-100 text-amber-800">Needs a lot</span>;
+  return <span className="inline-flex items-center gap-2 whitespace-nowrap font-semibold text-slate-800"><LotDot lot={l.id} /> {l.name}</span>;
 }

@@ -33,9 +33,10 @@ export const LOTS: {
    * "latitude,longitude" (opens driving directions straight away).
    */
   nav: { link: string } | { address: string };
-  /** Tailwind colour family used for chips and bars. */
+  /** Small square in the lot's colour (an outline for the spots outside the fence). */
   dot: string;
-  chip: string;
+  /** The lot's colour, for bars and tiles. */
+  color: string;
   /** Spots outside the fence of this lot. */
   parent?: LotId;
 }[] = [
@@ -43,37 +44,37 @@ export const LOTS: {
     id: "lot1", name: "Lot 1", place: "Fenced lot on E Melvin St", rule: "Cars & SUVs only",
     allowed: ["car", "suv"], capacity: LOT_SIZES.lot1, src: "/maps/fenced-lot.webp", w: 1046, h: 1312,
     nav: { link: "https://maps.app.goo.gl/y8ozduPKwcMY96RR9" },
-    dot: "bg-brand-500", chip: "bg-brand-50 text-brand-700 ring-brand-100",
+    dot: "bg-lot1", color: "var(--color-lot1)",
   },
   {
-    id: "lot1_out", name: "Lot 1 (outside)", place: "Outside the Lot 1 fence, inside the red box", rule: "Outside the fence",
+    id: "lot1_out", name: "Lot 1 outside", place: "Outside the Lot 1 fence, inside the red box", rule: "Outside the fence",
     allowed: ["car", "suv"], capacity: LOT_SIZES.lot1_out, src: "/maps/outside-lot1.webp", w: 1420, h: 1188, parent: "lot1",
     nav: { link: "https://maps.app.goo.gl/y8ozduPKwcMY96RR9" },
-    dot: "border-2 border-brand-500", chip: "bg-white text-brand-700 ring-brand-300",
+    dot: "border-[2.5px] border-lot1", color: "var(--color-lot1)",
   },
   {
     id: "lot2", name: "Lot 2", place: "401 N 41st St", rule: "Trucks only",
     allowed: ["truck"], capacity: LOT_SIZES.lot2, src: "/maps/lot-401.webp", w: 784, h: 710,
     nav: { address: "401 N 41st St, Phoenix, AZ 85008" },
-    dot: "bg-orange-500", chip: "bg-orange-50 text-orange-700 ring-orange-100",
+    dot: "bg-lot2", color: "var(--color-lot2)",
   },
   {
-    id: "lot2_out", name: "Lot 2 (outside)", place: "Outside the Lot 2 fence, inside the red box", rule: "Outside the fence",
+    id: "lot2_out", name: "Lot 2 outside", place: "Outside the Lot 2 fence, inside the red box", rule: "Outside the fence",
     allowed: ["car", "suv", "truck"], capacity: LOT_SIZES.lot2_out, src: "/maps/outside-lot2.webp", w: 816, h: 628, parent: "lot2",
     nav: { address: "401 N 41st St, Phoenix, AZ 85008" },
-    dot: "border-2 border-orange-500", chip: "bg-white text-orange-700 ring-orange-300",
+    dot: "border-[2.5px] border-lot2", color: "var(--color-lot2)",
   },
   {
     id: "lot3", name: "Lot 3", place: "Along E Melvin St, behind the hotel building", rule: "Any vehicle",
     allowed: ["car", "suv", "truck"], capacity: LOT_SIZES.lot3, src: "/maps/lot-3.webp", w: 1676, h: 848,
     nav: { link: "https://maps.app.goo.gl/wdBRNz9AggN9qsjB6" },
-    dot: "bg-teal-500", chip: "bg-teal-50 text-teal-700 ring-teal-100",
+    dot: "bg-lot3", color: "var(--color-lot3)",
   },
   {
     id: "hotel", name: "Hotel Lot", place: "At the hotel, 4120 E Van Buren St", rule: "Ask the front desk",
     allowed: ["car", "suv", "truck"], capacity: null, src: "/maps/hotel-lot.webp", w: 852, h: 1222,
     nav: { address: "Howard Johnson, 4120 E Van Buren St, Phoenix, AZ 85008" },
-    dot: "bg-violet-500", chip: "bg-violet-50 text-violet-700 ring-violet-100",
+    dot: "bg-lothotel", color: "var(--color-lothotel)",
   },
 ];
 

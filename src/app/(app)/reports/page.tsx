@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChartColumn, ChevronDown, ChevronUp, Download, GitMerge, LayoutGrid, LoaderCircle, Minus } from "lucide-react";
+import { ChevronDown, ChevronUp, Download, GitMerge, LayoutGrid, LoaderCircle, Minus } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { csvRow } from "@/lib/csv";
 import { useBookingSites, type BookingSite } from "@/lib/useBookingSites";
@@ -248,11 +248,10 @@ export default function ReportsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl min-w-0 space-y-5">
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-slate-400"><ChartColumn className="h-4 w-4" /><span className="text-[11px] font-extrabold uppercase tracking-wider">Reports</span></div>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight">{tab === "overview" ? "Booking sources" : tab === "trends" ? "Trends" : "Forecast"}</h1>
+          <h1 className="text-[26px] font-bold tracking-tight">{tab === "overview" ? "Booking sources" : tab === "trends" ? "Trends" : "Forecast"}</h1>
           <p className="text-sm text-slate-500">{tab === "overview" ? "Where guests booked their parking. Counts every car checked in during the period."
             : tab === "trends" ? "How parking is growing, month by month." : "What to expect next, based on your past cars and reservations."}</p>
         </div>
@@ -325,7 +324,7 @@ export default function ReportsPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[640px] text-sm">
                     <thead>
-                      <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <tr className="border-b border-slate-100 text-[13px] font-semibold text-slate-500">
                         <th className="py-2.5 pl-5 text-left">Source</th>
                         <th className="text-right">Cars</th>
                         <th className="w-[170px] pl-6 text-left">Share</th>

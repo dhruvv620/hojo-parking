@@ -3,23 +3,65 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ChartColumn, ChevronDown, DatabaseBackup, Users, History, LayoutDashboard, LogOut, Plus, QrCode } from "lucide-react";
+import { ChartColumn, CircleUserRound, DatabaseBackup, History, LayoutGrid, LogOut, Moon, QrCode, Users } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { HOTEL_NAME } from "@/lib/config";
+import { setThemeChoice } from "@/lib/theme";
 import { Menu } from "./ui/Dropdown";
 import { useConfirm } from "./ui/Confirm";
 import { ThemeSwitch } from "./ThemeSwitch";
 
-const links = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+const LINKS = [
+  { href: "/", label: "Dashboard", icon: LayoutGrid },
   { href: "/history", label: "History", icon: History },
   { href: "/reports", label: "Reports", icon: ChartColumn },
-  // on phones Guest QR is only in the account menu, so the bar fits
-  { href: "/qr", label: "Guest QR", icon: QrCode, wide: true },
+  { href: "/qr", label: "Guest form", icon: QrCode },
 ];
 
-export function Header() {
+const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path.startsWith(href));
+
+/** Menu on the left on computers, along the bottom on phones and tablets. */
+export function AppNav() {
   const path = usePathname();
+  // the check-in and car pages have their own button at the bottom of a phone
+  const onForm = path.startsWith("/cars/");
+  const side = (on: boolean) => `flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] font-semibold transition-colors ${on ? "bg-brand-50 text-brand-600" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`;
+  const tab = (on: boolean) => `flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-semibold ${on ? "text-brand-600" : "text-slate-600"}`;
+  return (
+    <>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[216px] flex-col border-r border-slate-200 bg-white px-3 py-4 print:!hidden lg:flex">
+        <Link href="/" aria-label={`${HOTEL_NAME} Parking, dashboard`} className="mb-5 ml-2 self-start rounded-lg">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt={HOTEL_NAME} className="logo-pill h-auto w-[124px]" />
+        </Link>
+        <nav aria-label="Main" className="space-y-0.5">
+          {LINKS.map(({ href, label, icon: Icon }) => {
+            const on = isActive(href, path);
+            return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={side(on)}><Icon className="h-5 w-5" /> {label}</Link>;
+          })}
+        </nav>
+        <div className="mt-auto space-y-0.5">
+          <button type="button" className={side(false)} onClick={() => setThemeChoice(document.documentElement.dataset.theme === "dark" ? "light" : "dark")}>
+            <Moon className="h-5 w-5" /> Light / dark
+          </button>
+          <AccountMenu className={side(path === "/staff" || path === "/backup")} />
+        </div>
+      </aside>
+
+      {!onForm && (
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1 print:!hidden lg:hidden">
+          {LINKS.map(({ href, label, icon: Icon }) => {
+            const on = isActive(href, path);
+            return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={tab(on)}><Icon className="h-5 w-5" /> {label}</Link>;
+          })}
+          <AccountMenu className={tab(path === "/staff" || path === "/backup")} />
+        </nav>
+      )}
+    </>
+  );
+}
+
+function AccountMenu({ className }: { className: string }) {
   const router = useRouter();
   const confirm = useConfirm();
   const [email, setEmail] = useState<string | null>(null);
@@ -35,64 +77,21 @@ export function Header() {
     router.refresh();
   }
 
-  const initial = (email ?? "?").slice(0, 1).toUpperCase();
-
   return (
-    <header className="sticky top-0 z-40 print:hidden border-b border-slate-200/70 bg-white/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
-        <Link href="/" className="group flex shrink-0 items-center gap-3 rounded-xl pr-1" aria-label={`${HOTEL_NAME} Parking Manager, home`}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-96.png" alt={HOTEL_NAME} width={92} height={36} className="logo-pill h-9 w-auto transition-transform duration-200 group-hover:scale-[1.03]" />
-          <span className="hidden border-l border-slate-200 pl-3 text-xs font-semibold leading-tight text-slate-500 lg:block">
-            Parking<br />Manager
-          </span>
-        </Link>
-
-        <nav className="flex items-center gap-1 rounded-xl bg-slate-100/80 p-1">
-          {links.map((l) => {
-            const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
-            const Icon = l.icon;
-            return (
-              <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined}
-                className={`${"wide" in l ? "hidden sm:flex" : "flex"} h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold transition-all duration-200 sm:px-3 ${
-                  active ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
-                }`}>
-                <Icon className="h-4 w-4" />
-                <span className="hidden sm:inline">{l.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="ml-auto flex items-center gap-2">
-          <Link href="/cars/new" className="btn-primary">
-            <Plus />
-            <span>Add<span className="hidden sm:inline"> Car</span></span>
-          </Link>
-          <Menu
-            label="Account"
-            triggerClassName="btn-ghost h-10 gap-1.5 rounded-full !px-1 sm:!pr-2"
-            header={
-              <div className="mb-1 border-b border-slate-100 px-2.5 pb-2.5 pt-1.5">
-                <div className="text-xs text-slate-500">Signed in as</div>
-                <div className="truncate text-sm font-semibold text-slate-900">{email ?? "..."}</div>
-                <ThemeSwitch />
-              </div>
-            }
-            items={[
-              { label: "Staff", icon: <Users />, onSelect: () => router.push("/staff") },
-              { label: "Backup", icon: <DatabaseBackup />, onSelect: () => router.push("/backup") },
-              { label: "Guest check-in QR", icon: <QrCode />, onSelect: () => router.push("/qr") },
-              { label: "Sign out", icon: <LogOut />, onSelect: signOut, danger: true, divider: true },
-            ]}
-          >
-            <span className="flex h-8 w-8 items-center justify-center fixed-colors rounded-full bg-gradient-to-br from-slate-700 to-slate-900 text-sm font-bold text-white">
-              {initial}
-            </span>
-            <ChevronDown className="hidden text-slate-400 sm:block" />
-          </Menu>
+    <Menu label="Account" align="start" triggerClassName={className}
+      header={
+        <div className="mb-1 border-b border-slate-100 px-2.5 pb-2.5 pt-1.5">
+          <div className="text-xs text-slate-500">Signed in as</div>
+          <div className="max-w-60 truncate text-sm font-semibold text-slate-900">{email ?? "..."}</div>
+          <ThemeSwitch />
         </div>
-      </div>
-    </header>
+      }
+      items={[
+        { label: "Staff", icon: <Users />, onSelect: () => router.push("/staff") },
+        { label: "Backup", icon: <DatabaseBackup />, onSelect: () => router.push("/backup") },
+        { label: "Sign out", icon: <LogOut />, onSelect: signOut, danger: true, divider: true },
+      ]}>
+      <CircleUserRound className="h-5 w-5" /> Account
+    </Menu>
   );
 }

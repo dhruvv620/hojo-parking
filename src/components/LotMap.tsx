@@ -93,7 +93,7 @@ function LotTabs({ value, onChange, pin, current, others }: {
           <button key={l.id} type="button" role="tab" aria-selected={active} onClick={() => onChange(l.id)} title={`${l.name}: ${l.rule}`}
             className={`relative flex h-8 items-center justify-center gap-1 rounded-lg px-1 text-xs font-semibold transition-all duration-200 ${
               active ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
-            {(pin?.map === l.id || (!pin && current === l.id)) && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${l.dot}`} />}
+            {(pin?.map === l.id || (!pin && current === l.id)) && <span className={`h-1.5 w-1.5 shrink-0 rounded-[3px] ${l.dot}`} />}
             <span className="truncate">{l.id === "hotel" ? "Hotel" : l.parent ? `${lotById(l.parent)!.name} out` : l.name}</span>
             {count > 0 && <span className="hidden text-[10px] font-medium tabular-nums text-slate-400 xl:inline">{count}</span>}
           </button>
