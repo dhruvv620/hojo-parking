@@ -94,7 +94,7 @@ export function SiteInput({ label, value, onChange, sites, placeholder, required
       </div>
       {show && (
         <div id={`${id}-list`} role="listbox" className="menu-panel absolute inset-x-0 top-full z-30 mt-1.5 overflow-hidden p-0">
-          {!typed && <div className="px-3.5 pb-1 pt-2.5 text-[13px] font-semibold text-slate-400">{w.mostUsed}</div>}
+          {!typed && <div className="px-3.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">{w.mostUsed}</div>}
           {items.map((it, i) => (
             <button key={(it.typed ? "+" : "") + it.name} type="button" role="option" aria-selected={i === active}
               onMouseDown={(e) => e.preventDefault()} onClick={() => pick(it.name)} onMouseEnter={() => setActive(i)}

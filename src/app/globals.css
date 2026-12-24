@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./guest.css";
 
 @theme {
   --font-sans: "Public Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

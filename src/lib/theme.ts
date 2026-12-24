@@ -14,6 +14,7 @@ export const DARK_UNTIL = 6; // 6 AM
  */
 export const themeScript = `(function(){try{
 var guest=location.pathname.indexOf('/checkin')===0;
+if(guest)document.documentElement.setAttribute('data-guest','');
 var c=guest?'light':(localStorage.getItem('${THEME_KEY}')||'light');
 var h=new Date().getHours();
 var d=c==='dark'||(c==='auto'&&(h>=${DARK_FROM}||h<${DARK_UNTIL}));
@@ -31,6 +32,7 @@ export function getThemeChoice(): ThemeChoice {
 
 export function applyTheme() {
   const guest = location.pathname.startsWith("/checkin");
+  document.documentElement.toggleAttribute("data-guest", guest); // the guest form has its own look (guest.css)
   const h = new Date().getHours();
   const c = guest ? "light" : getThemeChoice();
   const dark =
