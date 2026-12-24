@@ -125,7 +125,6 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-5" data-wide>
-      <h1 className="sr-only">Dashboard</h1>
       <NewDeviceNotice />
 
       {p.error && (
@@ -153,7 +152,7 @@ export default function Dashboard() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-3 sm:px-5">
             {shown !== "arriving" && <LotFilter value={lots} onChange={setLots} />}
             <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto lg:min-w-[520px] lg:flex-1 lg:flex-nowrap">
-              {/* same search as the box on top */}
+              {/* the same search as the box on top of the other pages */}
               <div className="relative w-full min-w-0 sm:w-auto sm:flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                 <input className="input !h-9 !border-slate-300 !pl-9 !pr-9 sm:text-sm min-[100rem]:!h-10" value={q} onChange={(e) => setQ(e.target.value)}

@@ -25,8 +25,8 @@ export function LotsPanel({ counts, picked, onPick }: { counts: Record<LotId, nu
     const free = size - counts[id];
     return <span className={free === 0 ? "text-slate-600" : free < 0 ? "text-red-700" : free <= size * 0.15 ? "text-amber-700" : "text-emerald-700"}>{free > 0 ? `${free} free` : free === 0 ? "Full" : `${-free} over`}</span>;
   };
-  const tags = (id: LotId) => (car === id || truck === id) && (
-    <div className="flex flex-wrap gap-1 px-2 pb-1 pt-0.5">
+  const tags = (id: LotId, alone: boolean) => (car === id || truck === id) && (
+    <div className={`flex flex-wrap gap-1 px-2 pb-1 pt-0.5 ${alone ? "xl:px-1" : ""}`}>
       {car === id && <NextTag color={lotById(id)!.color} icon={<CarFront />} text="Next car" />}
       {truck === id && <NextTag color={lotById(id)!.color} icon={<Truck />} text="Next truck" />}
     </div>
@@ -53,11 +53,11 @@ export function LotsPanel({ counts, picked, onPick }: { counts: Record<LotId, nu
                   <div key={x.id}>
                     <button type="button" onClick={() => onPick(x.id)} aria-pressed={picked.includes(x.id)}
                       title={x.parent ? `Show the cars outside the ${l.name} fence` : `Show the cars in ${x.id === "hotel" ? "the Hotel Lot" : x.name}`}
-                      className={`w-full rounded-lg py-1 text-left leading-tight transition-colors hover:bg-slate-100 ${out ? "flex min-h-[34px] flex-wrap items-center justify-between gap-x-2 px-2" : "block px-1"}`}>
+                      className={`w-full rounded-lg py-1 text-left leading-tight transition-colors hover:bg-slate-100 ${out ? "flex min-h-[34px] flex-wrap items-center justify-between gap-x-2 px-2" : "block px-2 xl:px-1"}`}>
                       <span className={`flex items-center gap-2 whitespace-nowrap ${x.parent ? "" : "font-bold"}`}><LotDot lot={x.id} /> {x.parent ? "Outside" : x.name}</span>
                       <span className={`whitespace-nowrap text-sm font-semibold ${out ? "" : "block pl-[18px]"}`}>{status(x.id)}</span>
                     </button>
-                    {tags(x.id)}
+                    {tags(x.id, !out)}
                   </div>
                 ))}
               </div>
