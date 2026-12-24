@@ -63,16 +63,16 @@ Open the link, log in with a user from step 3, and you're ready.
 
 ## Daily use
 
-- **Guest arrives (walk-in or online):** **+ Add Car** > Arriving now > start typing the name, plate or confirmation number. If they've been here before, click them in the pop-up and their car details fill in. If they have a reservation waiting, click **Open & check in**. Otherwise fill in the details > pick days > **Check in car**. Tell them to park inside the fence and tick the box.
-- **Booking for a later date:** **+ Add Car** > Future reservation > pick the date. On the day, press **Arrived** on the dashboard.
+- **Guest arrives (walk-in or online):** **Check in a car** > start typing the name, plate or confirmation number. If they've been here before, click them in the pop-up and their car details fill in. If they have a reservation waiting, click **Open & check in**. Otherwise fill in the details > pick days > **Check in car**. Tell them to park inside the fence and tick the box.
+- **Booking for a later date:** **Check in a car** > pick a later check-in date. On the day, press **Guest arrived** on the dashboard, under **Arriving**.
 - **Guest extends (or shortens) their stay:** open the car (or use **⋯** on the dashboard) > **Update stay**. Pick the new check-out date, choose **Paid / Not paid yet / No charge**, add the amount and a note. It all shows in the car's **Stay history**, with who made the change and when. Unpaid changes show an amber badge until someone presses **Mark paid**.
 - **Guest leaves early:** open the car (or use the table) > **Check out now**.
 - **Space opens up for a car parked outside:** press **Move inside** in the table.
 - **Lots:** **Lot 1** (fenced lot on E Melvin St) is for cars & SUVs and is the only lot with a hard limit. **Lot 2** (401 N 41st St) is for trucks. **Lot 3** (along E Melvin St, behind the hotel building) takes any vehicle. **Hotel Lot** is at the hotel (4120 E Van Buren St). When adding a car, pick Car / SUV / Truck and the app suggests the lot (trucks to Lot 2; cars & SUVs to Lot 1, or Lot 3 when Lot 1 is full). Staff can always change it.
 - **Directions for guests:** the check-in form and the "You're all set" screen have a **Directions to Lot X** button (Google Maps, or Apple Maps). Each lot's destination is the `nav` value in `src/lib/lots.ts`: either a Google Maps share link of the pinned lot (`{ link: "https://maps.app.goo.gl/..." }`) or an address (`{ address: "..." }`).
 - **Marking a lot full for guests:** at the bottom right of the dashboard, **Guest form: mark a lot full** has a small button per lot. Click one (red = Full) and guests who would be sent there are told "Lot X is full. Please check with the front desk where to park." instead of getting directions. Their car shows on the dashboard as **Needs a lot**; use **⋯ → Move to Lot …** to assign one. Staff can still choose a full lot themselves.
-- **Guest self check-in:** open **Guest QR** in the top menu, press **Print sign** and put it at the front desk. Guests scan it with their phone, pick Car / SUV / Truck, see where to park, fill in their details and submit. The car appears on the dashboard straight away (marked **Self check-in**). If the QR code is ever misused, press **Make new code** and print the new sign; the old one stops working.
-- **Mark where a car is parked (optional):** on Add Car or a car's page, use **Spot on the map** on the right: pick the lot tab, then tap where the car is. To change a lot's picture, replace its file in `public/maps/` (same framing) and update its width/height in `src/lib/lots.ts`.
+- **Guest self check-in:** open **Guest form** in the menu, press **Print sign** and put it at the front desk. Guests scan it with their phone, pick Car / SUV / Truck, see where to park, fill in their details and submit. The car appears on the dashboard straight away (marked **Self check-in**). If the QR code is ever misused, press **Make new code** and print the new sign; the old one stops working.
+- **Mark where a car is parked (optional):** on Check in a car or a car's page, use **Spot on the map** on the right: pick the lot tab, then tap where the car is. To change a lot's picture, replace its file in `public/maps/` (same framing) and update its width/height in `src/lib/lots.ts`.
 - **Find an old record:** **History** > search by name or plate. **Download CSV** gives a spreadsheet.
 
 Tip: on a tablet or phone, open the link and use "Add to Home Screen" so it opens like an app.
@@ -88,7 +88,7 @@ Account menu → **Staff** → **Devices** lists every phone and computer that h
 
 ## Backup
 
-Open the account menu (top right) → **Backup**:
+Open the **Account** menu (bottom left; bottom right on phones) → **Backup**:
 
 - **Google Sheet backup:** follow the 5 steps on that page once. After that, every check-in, edit, extension and check-out is copied to your Google Sheet within seconds (tabs **Cars** and **Stay history**). Deleted cars stay in the sheet with a "Deleted at" time. **Send everything now** rewrites the sheet with a fresh full copy.
 - **Download a backup file:** **All cars (.csv)** opens in Excel; **Everything (.json)** includes the full Stay history. Save one on a computer or USB drive about once a month.
@@ -119,11 +119,11 @@ If you set up the database before an update was released, run the matching file 
 - `supabase/update-19-checkin-date.sql`: the guest form asks for a **check-in** date (today, or yesterday if the guest arrived after midnight) next to the check-out date. Days count from the check-in day. Future check-in days are refused so the form can't be filled in before arriving.
 - `supabase/update-20-any-checkin-date.sql`: the check-in date can be **any day** (up to 60 days back or a year ahead). A past day backfills the stay. A future day is saved as a **reservation** (no spot used); when that car arrives and fills in the form again with the same plate, the reservation becomes the parked car.
 
-**Outside the fence** (run `supabase/update-23-outside-spots.sql`, after update 21): 9 extra spots outside Lot 1 and 4 outside Lot 2, counted on their own. The guest form sends cars and SUVs to Lot 1, then Lot 3, then outside the Lot 1 fence; trucks to Lot 2, then Lot 3, then outside the Lot 2 fence. When all are full it says to ask the front desk. Guests can't pick an outside spot while a normal one is open. Staff can move a car with the "..." menu or on the car's page.
+**Outside the fence** (run `supabase/update-23-outside-spots.sql`, after update 21): 9 extra spots outside Lot 1 and 4 outside Lot 2, counted on their own. The guest form sends cars and SUVs to Lot 1, then Lot 3, then outside the Lot 1 fence, then outside the Lot 2 fence; trucks to Lot 2, then Lot 3, then outside the Lot 2 fence. When all are full it says to ask the front desk. Guests can't pick an outside spot while a normal one is open. Staff can move a car with the "..." menu or on the car's page.
 
-**Clickable dashboard:** every lot card, "Outside the fence", "overstayed", "not registered" and "Total parked" opens those cars in "Cars here now".
+**Dashboard:** click a lot, or "Outside the fence", to see only its cars. The tabs show cars in the lots, overstayed, not registered, leaving today, arriving, and checked out (with the lot they left from). Click a car to extend, check out or move it. **Spots** shows every spot as a tile. To mark a lot full for guests, open **Guest form**.
 
-**Lot filter and Print:** in "Cars here now" and in History, tick one lot or any mix (nothing ticked = all lots), then press **Print**. It prints every car that matches the filters, grouped by lot. No database update needed.
+**Lot filter and Print:** on the dashboard list and in History, tick one lot or any mix (nothing ticked = all lots), then press **Print**. It prints every car that matches the filters, grouped by lot. No database update needed.
 
 Run `supabase/update-21-flags-and-lot-sizes.sql` for the lot sizes and the two flags:
 

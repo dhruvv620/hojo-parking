@@ -8,6 +8,7 @@ import { HOTEL_NAME } from "@/lib/config";
 import { WORDS } from "@/app/checkin/i18n";
 import { LOTS } from "@/lib/lots";
 import { useToast } from "@/components/Toast";
+import { LotSwitches } from "@/components/LotSwitches";
 import { useConfirm } from "@/components/ui/Confirm";
 import { pinResultError, usePin } from "@/components/ui/Pin";
 
@@ -55,7 +56,7 @@ export default function QrPage() {
     <div className="mx-auto max-w-3xl">
       <div className="mb-6 flex flex-wrap items-end gap-3 print:hidden">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Guest check-in QR</h1>
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight">Guest form</h1>
           <p className="mt-1 text-sm text-slate-500">Print this sign and put it at the front desk. Guests scan it to register their car; it shows up on the dashboard right away.</p>
         </div>
       </div>
@@ -71,8 +72,10 @@ export default function QrPage() {
             <button className="btn-ghost ml-auto" onClick={rotate} disabled={!token}><RefreshCw /> Make new code</button>
           </div>
 
+          <div className="mb-5 print:hidden"><LotSwitches /></div>
+
           {/* the printable sign */}
-          <div className="card mx-auto max-w-xl p-8 text-center print:max-w-none print:border-0 print:shadow-none sm:p-10">
+          <div className="card mx-auto max-w-xl p-8 text-center print:max-w-none print:border-0 sm:p-10 print:!p-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt={HOTEL_NAME} className="logo-pill mx-auto h-20 w-auto" />
             <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Parking check-in</h2>
@@ -81,16 +84,16 @@ export default function QrPage() {
               <ScanLine className="h-5 w-5" /> Scan with your phone camera
             </p>
             <p className="text-base italic text-slate-500">Escanee con la cámara de su teléfono</p>
-            <div className="mx-auto mt-6 w-64 max-w-full sm:w-72 [&>svg]:h-auto [&>svg]:w-full">
+            <div className="mx-auto mt-6 w-64 max-w-full sm:w-72 print:!mt-4 print:!w-56 [&>svg]:h-auto [&>svg]:w-full">
               {svg
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={svg} alt="QR code for guest parking check-in" className="h-auto w-full [image-rendering:pixelated]" />
                 : <div className="skeleton aspect-square w-full" />}
             </div>
-            <ul className="mx-auto mt-8 max-w-sm space-y-2 text-left">
+            <ul className="mx-auto mt-8 max-w-sm space-y-2 text-left print:!mt-4 print:!space-y-1.5">
               {LOTS.filter((l) => !l.parent).map((l) => (
                 <li key={l.id} className="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-2.5">
-                  <span className={`h-3 w-3 shrink-0 rounded-full ${l.dot}`} />
+                  <span className={`h-3 w-3 shrink-0 rounded-[3px] ${l.dot}`} />
                   <b className="w-20 shrink-0">{l.name}</b>
                   <span className="leading-tight text-slate-600">
                     {l.id === "hotel" ? WORDS.en.lotRule.hotel : l.rule}
@@ -99,11 +102,11 @@ export default function QrPage() {
                 </li>
               ))}
             </ul>
-            <p className="mx-auto mt-5 max-w-sm rounded-xl border-2 border-red-300 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-800">
+            <p className="mx-auto mt-5 max-w-sm rounded-xl border-2 print:!mt-3 border-red-300 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-800">
               {WORDS.en.towTitle} {WORDS.en.towText}
               <span className="block font-normal italic text-red-700">{WORDS.es.towTitle} {WORDS.es.towText}</span>
             </p>
-            <p className="mt-6 text-sm text-slate-500">Takes about a minute. Need help? Ask the front desk.</p>
+            <p className="mt-6 text-sm text-slate-500 print:!mt-3">Takes about a minute. Need help? Ask the front desk.</p>
             <p className="text-sm italic text-slate-400">Toma como un minuto. ¿Necesita ayuda? Pregunte en la recepción.</p>
             <p className="mt-2 text-xs text-slate-400">The form is in English and Spanish · El formulario está en inglés y español</p>
           </div>

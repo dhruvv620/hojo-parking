@@ -101,14 +101,14 @@ export function UpdateStayDialog({ record, presetAdd = 0, onClose, onSaved }: {
       {/* current vs new */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-2">
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Current</div>
+          <div className="text-[13px] font-semibold text-slate-400">Current</div>
           <div className="mt-1 text-sm font-semibold text-slate-600">{shortDate(arrival)} → {shortDate(oldCheckout)}</div>
           <div className="text-xs text-slate-500">{record.days} day{record.days > 1 ? "s" : ""}</div>
         </div>
         <div className="flex items-center text-slate-300"><ArrowRight className="h-5 w-5" /></div>
         <div className={`rounded-xl border p-3 transition-colors ${
           diff > 0 ? "border-emerald-200 bg-emerald-50" : diff < 0 ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-white"}`}>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">New</div>
+          <div className="text-[13px] font-semibold text-slate-400">New</div>
           <div className="mt-1 text-sm font-bold text-slate-900">{shortDate(arrival)} → {shortDate(newCheckout)}</div>
           <div className={`text-xs font-semibold ${diff > 0 ? "text-emerald-700" : diff < 0 ? "text-amber-700" : "text-slate-500"}`}>
             {days} day{days > 1 ? "s" : ""}{diff !== 0 && ` (${diff > 0 ? "+" : ""}${diff})`}

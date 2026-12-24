@@ -225,7 +225,7 @@ export function CustomerSuggest({ query, onPick, onClose, inputRef }: Props) {
 function Group({ icon, title, tone, children }: { icon: React.ReactNode; title: string; tone: string; children: React.ReactNode }) {
   return (
     <div className="py-1">
-      <div className={`flex items-center gap-1.5 px-2.5 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wider [&>svg]:h-3.5 [&>svg]:w-3.5 ${tone}`}>
+      <div className={`flex items-center gap-1.5 px-2.5 pb-1 pt-1.5 text-[13px] font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 ${tone}`}>
         {icon} {title}
       </div>
       {children}

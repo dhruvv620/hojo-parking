@@ -4318,8 +4318,8 @@ begin
   end if;
 
   -- where to park: cars and SUVs in Lot 1, trucks in Lot 2; then Lot 3; then
-  -- outside the fence of their own lot. All full: no lot, ask the front desk.
-  try_order := case when p_vehicle_type = 'truck' then array['lot2', 'lot3', 'lot2_out'] else array['lot1', 'lot3', 'lot1_out'] end;
+  -- outside the fence of their own lot (cars: then outside Lot 2). All full: no lot, ask the front desk.
+  try_order := case when p_vehicle_type = 'truck' then array['lot2', 'lot3', 'lot2_out'] else array['lot1', 'lot3', 'lot1_out', 'lot2_out'] end;
   if v_status = 'reserved' then
     try_order := try_order[1:2]; -- outside spots are only for cars that are here now
   end if;

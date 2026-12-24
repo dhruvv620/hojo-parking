@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { csvRow } from "@/lib/csv";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { activeFlag, carLabel, leftAt, liveStatus, originLabel, sourceLabel, type ParkingRecord } from "@/lib/types";
+import { activeFlag, carLabel, leftAt, liveStatus, sourceLabel, type ParkingRecord } from "@/lib/types";
 import { withFlags } from "@/lib/flags";
 import { lotName, recordLot, vehicleLabel, type LotId } from "@/lib/lots";
 import { ArrowUpDown, CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, History, LoaderCircle, Printer, Search, X } from "lucide-react";
@@ -18,7 +18,7 @@ import { SortHeader } from "@/components/ui/SortHeader";
 import { SORT_LABELS, loadSort, saveSort, type SortKey } from "@/lib/sort";
 
 const HISTORY_SORTS: SortKey[] = ["checkin_desc", "checkin_asc", "left_desc", "name_asc", "name_desc", "lot"];
-import { Avatar, EmptyState, FlagChip, LotChip, Plate } from "@/components/ui/bits";
+import { EmptyState, FlagChip, LotChip, Plate } from "@/components/ui/bits";
 import { DAY, fmtDateTime } from "@/lib/time";
 
 const RANGES = [
@@ -188,7 +188,7 @@ export default function HistoryPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">History</h1>
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight">History</h1>
           <p className="mt-1 text-sm text-slate-500">Every car that has come and gone.</p>
         </div>
         <button className="btn-secondary ml-auto" onClick={printAll} disabled={total === 0 || printing || loading}>
@@ -213,9 +213,9 @@ export default function HistoryPage() {
             </button>
           )}
         </div>
-        <Select value={range} onChange={setRange} icon={<CalendarDays className="h-4 w-4" />} className="w-48" ariaLabel="Date range"
+        <Select value={range} onChange={setRange} icon={<CalendarDays className="h-4 w-4" />} className="w-full sm:w-48" ariaLabel="Date range"
           options={RANGES.map((r) => ({ value: r.days, label: r.label, description: r.description }))} />
-        <Select value={sort} onChange={setSort} icon={<ArrowUpDown className="h-4 w-4" />} className="w-60" ariaLabel="Sort"
+        <Select value={sort} onChange={setSort} icon={<ArrowUpDown className="h-4 w-4" />} className="w-full sm:w-60" ariaLabel="Sort"
           options={HISTORY_SORTS.map((k) => ({ value: k, ...SORT_LABELS[k] }))} />
         <LotFilter value={lots} onChange={setLots} />
         <Switch checked={showAll} onChange={setShowAll} label="Include cars still here" />
@@ -227,16 +227,16 @@ export default function HistoryPage() {
       {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">Could not load history: {error}</p>}
 
       <div className="card overflow-hidden">
-        <div className={`overflow-x-auto transition-opacity ${loading && rows.length ? "opacity-60" : ""}`}>
-          <table className="w-full min-w-[720px] text-sm">
-            <thead className="bg-slate-50/95 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className={`hidden overflow-x-auto transition-opacity md:block ${loading && rows.length ? "opacity-60" : ""}`}>
+          <table className="w-full min-w-[760px]">
+            <thead className="border-b border-slate-200 bg-slate-50 text-left text-[13px] font-semibold text-slate-500">
               <tr>
-                <SortHeader className="px-5 py-3" label="Guest" sort={sort} onSort={setSort} first="name_asc" second="name_desc" />
-                <th className="px-3 py-3">Car</th>
+                <th className="px-5 py-3">Plate</th>
+                <SortHeader className="px-3 py-3" label="Guest" sort={sort} onSort={setSort} first="name_asc" second="name_desc" />
                 <SortHeader className="px-3 py-3" label="Lot" sort={sort} onSort={setSort} first="lot" />
                 <SortHeader className="px-3 py-3" label="Checked in" sort={sort} onSort={setSort} first="checkin_desc" second="checkin_asc" />
                 <SortHeader className="px-3 py-3" label="Left" sort={sort} onSort={setSort} first="left_desc" />
-                <th className="px-5 py-3">Status</th>
+                <th className="px-5 py-3 text-right">Paid</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -251,39 +251,53 @@ export default function HistoryPage() {
                 const st = STATUS[s];
                 return (
                   <tr key={r.id} className="group transition-colors hover:bg-slate-50/80">
-                    <td className="whitespace-nowrap px-5 py-3">
-                      <Link href={`/cars/${r.id}`} className="flex items-center gap-3">
-                        <Avatar name={r.guest_name} tone="slate" />
-                        <span>
-                          <span className="block font-semibold group-hover:text-brand-700">{r.guest_name}</span>
-                          <span className="block text-xs text-slate-500">
-                            {originLabel(r)}
-                            {r.confirmation_number && ` · #${r.confirmation_number}`}
-                            {r.room_number && ` · Room ${r.room_number}`}
-                          </span>
+                    <td className="px-5 py-3"><Link href={`/cars/${r.id}`} aria-label={`Open ${r.license_plate}`} className="rounded-md"><Plate plate={r.license_plate} state={r.plate_state} /></Link></td>
+                    <td className="px-3 py-3">
+                      <Link href={`/cars/${r.id}`}>
+                        <span className="block font-semibold group-hover:text-brand-700">{r.guest_name}</span>
+                        <span className="block text-[13px] text-slate-500">
+                          {carLabel(r)}
+                          {r.confirmation_number && ` · #${r.confirmation_number}`}
+                          {r.room_number && ` · Room ${r.room_number}`}
                         </span>
                       </Link>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      <Plate plate={r.license_plate} state={r.plate_state} />
-                      <div className="mt-1 text-xs text-slate-500">{carLabel(r)}</div>
                     </td>
                     <td className="px-3 py-3"><LotChip lot={recordLot(r)} /></td>
                     <td className="whitespace-nowrap px-3 py-3">
                       {fmtDateTime(r.arrival_at)}
                       <div className="text-xs text-slate-500">{r.days} day{r.days > 1 ? "s" : ""}</div>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3">{s === "parked" || s === "upcoming" ? <span className="text-slate-300">-</span> : fmtDateTime(leftAt(r))}</td>
-                    <td className="px-5 py-3">
-                      <span className={`chip ${st.cls}`}><span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} /> {st.text}</span>
-                      {activeFlag(r) && <div className="mt-1"><FlagChip flag={r.flag} /></div>}
+                    <td className="whitespace-nowrap px-3 py-3">
+                      {s === "parked" || s === "upcoming" || !leftAt(r) ? null : <div>{fmtDateTime(leftAt(r))}</div>}
+                      <div className={`text-[13px] ${st.cls}`}>{st.text}</div>
+                      {activeFlag(r) && <FlagChip flag={r.flag} />}
                     </td>
+                    <td className="px-5 py-3 text-right font-semibold">{r.amount_paid != null ? `$${Number(r.amount_paid).toLocaleString("en-US", { minimumFractionDigits: Number(r.amount_paid) % 1 ? 2 : 0, maximumFractionDigits: 2 })}` : <span className="font-normal text-slate-500">-</span>}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+        {/* phones: one card per car */}
+        <ul className={`divide-y divide-slate-200 transition-opacity md:hidden ${loading && rows.length ? "opacity-60" : ""}`}>
+          {rows.map((r) => {
+            const s = liveStatus(r, now), st = STATUS[s];
+            return (
+              <li key={r.id}>
+                <Link href={`/cars/${r.id}`} className="grid items-start grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 px-4 py-3.5 active:bg-slate-100">
+                  <span className="min-w-0"><b className="font-semibold">{r.guest_name}</b><span className="block text-[13px] text-slate-500">{carLabel(r)}</span></span>
+                  <Plate plate={r.license_plate} state={r.plate_state} />
+                  <span className="text-sm"><LotChip lot={recordLot(r)} /><span className="mt-0.5 block text-[13px] text-slate-500">In {fmtDateTime(r.arrival_at)}</span></span>
+                  <span className="text-right text-[13px]">
+                    <span className={`block ${st.cls}`}>{st.text}</span>
+                    {s !== "parked" && s !== "upcoming" && leftAt(r) && <span className="block text-slate-500">Out {fmtDateTime(leftAt(r))}</span>}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
         {!loading && rows.length === 0 && (
           <EmptyState icon={<History />} title="No records found" text={q ? "Try a different name or plate number." : "Try a longer date range."} />
         )}
@@ -297,11 +311,11 @@ export default function HistoryPage() {
 }
 
 const STATUS = {
-  parked: { text: "Parked", cls: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
-  upcoming: { text: "Upcoming", cls: "bg-violet-50 text-violet-700", dot: "bg-violet-500" },
-  auto_out: { text: "Auto check-out", cls: "bg-slate-100 text-slate-700", dot: "bg-slate-400" },
-  checked_out: { text: "Checked out", cls: "bg-slate-100 text-slate-700", dot: "bg-slate-400" },
-  cancelled: { text: "Cancelled", cls: "bg-red-50 text-red-700", dot: "bg-red-500" },
+  parked: { text: "Here now", cls: "font-semibold text-emerald-700" },
+  upcoming: { text: "Reservation", cls: "font-semibold text-brand-700" },
+  auto_out: { text: "Time ended", cls: "text-slate-500" },
+  checked_out: { text: "Checked out by staff", cls: "text-slate-500" },
+  cancelled: { text: "Cancelled", cls: "font-semibold text-red-700" },
 };
 
 

@@ -50,7 +50,7 @@ export function NewDeviceNotice() {
   return (
     <div className="flex animate-rise flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
       <MonitorSmartphone className="h-5 w-5 shrink-0 text-amber-600" />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 basis-56">
         <b>New device signed in:</b> {d.name ?? d.label ?? "Unknown device"}
         {where && <> · {where}</>} · {fmtDateTime(d.first_seen)}
         {list.length > 1 && <> (and {list.length - 1} more)</>}

@@ -21,7 +21,7 @@ export function SortHeader({ label, sort, onSort, first, second, className = "" 
   return (
     <th className={className} aria-sort={active ? (down ? "descending" : "ascending") : "none"}>
       <button type="button" onClick={() => onSort(isFirst && second ? second : first)}
-        className={`group inline-flex items-center gap-1 rounded-md py-0.5 uppercase tracking-wider transition hover:text-slate-900 ${active ? "text-slate-900" : ""}`}>
+        className={`group inline-flex items-center gap-1 rounded-md py-0.5 transition hover:text-slate-900 ${active ? "text-slate-900" : ""}`}>
         {label}
         {active
           ? (down ? <ArrowDown className="h-3 w-3 text-brand-600" /> : <ArrowUp className="h-3 w-3 text-brand-600" />)

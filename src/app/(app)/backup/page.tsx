@@ -138,7 +138,7 @@ export default function BackupPage() {
   if (error) {
     return (
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Backup</h1>
+        <h1 className="text-[26px] font-bold leading-tight tracking-tight">Backup</h1>
         <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">{error}</p>
       </div>
     );
@@ -150,7 +150,7 @@ export default function BackupPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Backup</h1>
+        <h1 className="text-[26px] font-bold leading-tight tracking-tight">Backup</h1>
         <p className="mt-1 text-sm text-slate-500">Keep a copy of every car and every change outside the app, in case anything ever goes wrong.</p>
       </div>
 

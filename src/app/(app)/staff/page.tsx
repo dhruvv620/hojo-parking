@@ -50,7 +50,7 @@ export default function StaffPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Staff</h1>
+        <h1 className="text-[26px] font-bold leading-tight tracking-tight">Staff</h1>
         <p className="mt-1 text-sm text-slate-500">
           Only approved staff can see or change anything. To add someone: create their login in Supabase (Authentication → Users → Add user), then approve them here.
         </p>
