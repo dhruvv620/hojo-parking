@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpDown, CarFront, LayoutGrid, List, Printer, TriangleAlert } from "lucide-react";
+import { ArrowUpDown, CarFront, LayoutGrid, List, Printer, Search, TriangleAlert, X } from "lucide-react";
 import { useParking } from "@/lib/useParking";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { activeFlag, liveStatus, type ParkingRecord } from "@/lib/types";
@@ -150,10 +150,22 @@ export default function Dashboard() {
             })}
           </div>
 
-          {shown !== "arriving" && (
-            <div className="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-5">
-              <LotFilter value={lots} onChange={setLots} />
-              <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-3 sm:px-5">
+            {shown !== "arriving" && <LotFilter value={lots} onChange={setLots} />}
+            <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto lg:min-w-[520px] lg:flex-1 lg:flex-nowrap">
+              {/* same search as the box on top */}
+              <div className="relative w-full min-w-0 sm:w-auto sm:flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <input className="input !h-9 !border-slate-300 !pl-9 !pr-9 sm:text-sm min-[1600px]:!h-10" value={q} onChange={(e) => setQ(e.target.value)}
+                  placeholder="Search plate or name" aria-label="Search this list" autoComplete="off" enterKeyHint="search" />
+                {q && (
+                  <button type="button" onClick={() => setQ("")} aria-label="Clear list search"
+                    className="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+              {shown !== "arriving" && <div className="flex w-full items-center gap-2 sm:w-auto">
                 {inLots && !spots && (
                   <Select value={sort} onChange={setSort} ariaLabel="Sort cars" icon={<ArrowUpDown className="h-4 w-4" />} className={`btn-sm min-w-0 flex-1 sm:flex-none ${car ? "xl:hidden" : ""}`}
                     options={DASH_SORTS.map((k) => ({ value: k, ...SORT_LABELS[k] }))} />
@@ -164,11 +176,11 @@ export default function Dashboard() {
                     filters: [lotsLabel(lots), ...(shown === "all" || shown === "left" ? [] : [`${TABS.find((t) => t.id === shown)!.label} only`]), ...(q.trim() ? [`Search: "${q.trim()}"`] : [])] })}>
                   <Printer /> <span className="sr-only">Print</span>
                 </button>
-              </div>
+              </div>}
             </div>
-          )}
+          </div>
           {shown === "arriving" && <p className="px-4 py-3 text-sm text-slate-600 sm:px-5">A reservation takes a spot only after you press Guest arrived.</p>}
-          {shown === "left" && <p className="px-4 pb-3 text-sm text-slate-600 sm:px-5">{older.cars ? "All past cars that match your search." : "The last 24 hours. For an older car, type its plate or name in the search box on top."} Car still in the lot? Mark it overstayed and it counts again.</p>}
+          {shown === "left" && <p className="px-4 pb-3 text-sm text-slate-600 sm:px-5">{older.cars ? "All past cars that match your search." : "The last 24 hours. For an older car, type its plate or name in the search box."} Car still in the lot? Mark it overstayed and it counts again.</p>}
           {sheet}
 
           {shown === "left" && older.failed ? (
