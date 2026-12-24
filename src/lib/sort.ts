@@ -16,7 +16,7 @@ export const SORT_LABELS: Record<SortKey, { label: string; description: string }
   left_desc: { label: "Left: most recent", description: "Most recent check-out on top" },
   name_asc: { label: "Name: A to Z", description: "By guest name" },
   name_desc: { label: "Name: Z to A", description: "By guest name" },
-  lot: { label: "Lot", description: "Lot 1, Lot 2, Lot 3, Hotel" },
+  lot: { label: "Lot", description: "Lot 1, Lot 2, Lot 3, Hotel. Outside spots after their lot" },
 };
 
 const lotOrder = (r: ParkingRecord) => {

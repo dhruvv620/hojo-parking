@@ -80,12 +80,12 @@ export function MapCanvas({ lot, pin, onPick, others = [], big = false }: {
   );
 }
 
-/** Tabs to look at the four lots. */
+/** Tabs to look at the lots. */
 function LotTabs({ value, onChange, pin, current, others }: {
   value: LotId; onChange: (m: LotId) => void; pin: Pin | null; current: LotId | null; others: OtherPin[];
 }) {
   return (
-    <div role="tablist" aria-label="Lot" className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
+    <div role="tablist" aria-label="Lot" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
       {LOTS.map((l) => {
         const active = l.id === value;
         const count = others.filter((o) => o.map === l.id).length;
@@ -94,7 +94,7 @@ function LotTabs({ value, onChange, pin, current, others }: {
             className={`relative flex h-8 items-center justify-center gap-1 rounded-lg px-1 text-xs font-semibold transition-all duration-200 ${
               active ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
             {(pin?.map === l.id || (!pin && current === l.id)) && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${l.dot}`} />}
-            <span className="truncate">{l.id === "hotel" ? "Hotel" : l.name}</span>
+            <span className="truncate">{l.id === "hotel" ? "Hotel" : l.parent ? `${lotById(l.parent)!.name} out` : l.name}</span>
             {count > 0 && <span className="hidden text-[10px] font-medium tabular-nums text-slate-400 xl:inline">{count}</span>}
           </button>
         );

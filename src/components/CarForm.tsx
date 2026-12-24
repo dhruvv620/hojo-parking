@@ -9,12 +9,12 @@ import {
 import { SectionTitle } from "./ui/bits";
 import { DatePicker } from "./ui/DatePicker";
 import { LotMapCard, type OtherPin, type Pin } from "./LotMap";
-import { LOTS, VEHICLES, lotById, lotFits, normalizeLot, recordLot, suggestLot, type LotId, type VehicleType } from "@/lib/lots";
+import { LOTS, VEHICLES, fullLots, lotById, lotFits, lotName, normalizeLot, recordLot, suggestLot, type LotId, type VehicleType } from "@/lib/lots";
 import { VehicleIcon } from "./ui/bits";
 import { useLotsFull } from "@/lib/useLotsFull";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { DAILY_RATE, LOT_CAPACITY } from "@/lib/config";
-import { PAYMENT_METHODS, UNREGISTERED_NAME, activeFlag, isLotFullError, liveStatus, type ParkingRecord, type PaymentMethod, type Source } from "@/lib/types";
+import { PAYMENT_METHODS, UNREGISTERED_NAME, activeFlag, isLotFullError, liveStatus, saveError, type ParkingRecord, type PaymentMethod, type Source } from "@/lib/types";
 import { addDays, fmtDateTime, fmtTime, fromLocalInput, toLocalInput } from "@/lib/time";
 import { CustomerSuggest, type Customer } from "./CustomerSuggest";
 import { SiteInput } from "./SiteInput";
@@ -47,6 +47,8 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
     liveStatus(record, Date.now()) === "parked";
   // Inside spots this car could take. A car already inside keeps its spot.
   const lotFull = insideCount >= LOT_CAPACITY && !wasInside;
+  // lots this car can't be suggested: every spot taken
+  const full = fullLots({ ...lotCounts, lot1: lotFull ? LOT_CAPACITY : 0 });
 
   // Add Car: check-in is "now" until staff pick another date (earlier to backfill, later for a reservation)
   const [arrivalPicked, setArrivalPicked] = useState(!!record);
@@ -63,7 +65,7 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
     make: record?.make ?? "",
     model: record?.model ?? "",
     color: record?.color ?? "",
-    lot: (record ? recordLot(record) : suggestLot(null, lotFull)) as LotId | null,
+    lot: (record ? recordLot(record) : suggestLot(null, full)) as LotId | null,
     vehicle_type: (record?.vehicle_type ?? null) as VehicleType | null,
     arrival: toLocalInput(record?.arrival_at ?? new Date()),
     days: record?.days ?? 1,
@@ -88,7 +90,7 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
 
   function chooseVehicle(v: VehicleType) {
-    setF((s) => ({ ...s, vehicle_type: v, ...(lotTouched ? {} : { lot: suggestLot(v, lotFull) }) }));
+    setF((s) => ({ ...s, vehicle_type: v, ...(lotTouched ? {} : { lot: suggestLot(v, full) }) }));
   }
   function chooseLot(l: LotId) {
     setLotTouched(true);
@@ -141,20 +143,21 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
   const toCollect = Math.max(0, price - (paidNow ?? 0));
   const fullyPaid = paidNow != null && toCollect === 0;
   const usd = (n: number) => "$" + n.toFixed(2);
-  // If Lot 1 fills up while this form is open, move the car to Lot 3 automatically.
-  const lot: LotId | null = f.lot === "lot1" && lotFull ? "lot3" : f.lot;
+  // If Lot 1 fills up while this form is open, move the car to the next open lot (Lot 3, then outside the fence).
+  const nextLot = suggestLot(f.vehicle_type, ["lot1", ...full]);
+  const lot: LotId | null = f.lot === "lot1" && lotFull ? nextLot : f.lot;
   const lotInfo = lotById(lot);
   // Lots 2 and 3 can go over: staff get a warning, not a stop
   const lotCars = lot ? lotCounts[lot] ?? 0 : 0;
   const overFull = !!lotInfo?.capacity && lot !== "lot1" && lotCars >= lotInfo.capacity && !(record && recordLot(record) === lot && liveStatus(record, Date.now()) === "parked");
   const misfit = !lotFits(lot, f.vehicle_type);
 
-  async function save(forceLot3 = false) {
+  async function save(forceNext = false) {
     setBusy(true);
     setError(null);
     setFullRetry(false);
 
-    const chosen: LotId | null = forceLot3 ? "lot3" : lot;
+    const chosen: LotId | null = forceNext ? nextLot : lot;
     const payload = {
       guest_name: f.guest_name.trim() || UNREGISTERED_NAME,
       // now registered; if the dates entered are already over, it stays counted as overstayed
@@ -197,14 +200,14 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
     setBusy(false);
     if (error) {
       if (isLotFullError(error.message)) {
-        setError(`Lot 1 just filled up (${LOT_CAPACITY} / ${LOT_CAPACITY}). Park this car in Lot 3 instead?`);
+        setError(`Lot 1 just filled up (${LOT_CAPACITY} / ${LOT_CAPACITY}). Park this car in ${lotName(nextLot)} instead?`);
         setFullRetry(true);
       } else {
-        setError(error.message);
+        setError(saveError(error.message));
       }
       return;
     }
-    onSaved(data as ParkingRecord, forceLot3 ? "Lot 1 was full, so this car was saved in Lot 3." : undefined);
+    onSaved(data as ParkingRecord, forceNext ? `Lot 1 was full, so this car was saved in ${lotName(nextLot)}.` : undefined);
   }
 
   function onSubmit(e: React.FormEvent) {
@@ -466,7 +469,7 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
           {lotFull && (
             <div className="mt-4 flex items-center gap-3 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 px-4 py-3 text-sm text-white shadow-md shadow-red-600/20">
               <TriangleAlert className="h-5 w-5 shrink-0" />
-              <span><b>LOT 1 FULL.</b> Cars and SUVs go to <b>Lot 3</b>.</span>
+              <span><b>LOT 1 FULL.</b> Cars and SUVs go to <b>{lotName(suggestLot("car", ["lot1", ...full]))}</b>.</span>
             </div>
           )}
           <div className="mt-4 grid grid-cols-2 gap-3">
@@ -502,7 +505,7 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
           {misfit && lotInfo && (
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
               <TriangleAlert className="h-4 w-4 shrink-0" />
-              <span>{lotInfo.name} is for <b>{lotInfo.rule.replace(" only", "").toLowerCase()}</b>. You can still save it here.</span>
+              <span>{lotInfo.name} is for <b>{lotInfo.allowed.includes("truck") ? "trucks" : "cars & SUVs"}</b>. You can still save it here.</span>
             </div>
           )}
 
@@ -514,8 +517,8 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
           <CircleAlert className="h-4 w-4 shrink-0" />
           <span className="flex-1">{error}</span>
           {fullRetry && (
-            <button type="button" className="btn-primary btn-sm" onClick={() => { chooseLot("lot3"); save(true); }}>
-              Save in Lot 3
+            <button type="button" className="btn-primary btn-sm" onClick={() => { chooseLot(nextLot); save(true); }}>
+              Save in {lotName(nextLot)}
             </button>
           )}
         </div>

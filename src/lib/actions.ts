@@ -1,8 +1,8 @@
 "use client";
 
 import { supabaseBrowser } from "./supabase/client";
-import { isLotFullError, type ParkingRecord, type Payment } from "./types";
-import { lotName, recordLot, suggestLot, type LotId } from "./lots";
+import { isLotFullError, saveError, type ParkingRecord, type Payment } from "./types";
+import { fullLots, lotName, recordLot, suggestLot, type LotId } from "./lots";
 import { DAY } from "./time";
 
 type Result = { ok: true; note?: string } | { ok: false; error: string };
@@ -17,28 +17,37 @@ type Patch = Partial<ParkingRecord> & {
 
 async function update(id: string, patch: Patch): Promise<Result> {
   const { error } = await table().update(patch).eq("id", id);
-  return error ? { ok: false, error: error.message } : { ok: true };
+  return error ? { ok: false, error: saveError(error.message) } : { ok: true };
+}
+
+/** Where a car goes when Lot 1 is full: Lot 3, or outside the fence if that is full too. */
+async function nextLot(vehicle: ParkingRecord["vehicle_type"]): Promise<LotId> {
+  const { data } = await table().select("*").eq("status", "parked").or(`flag.not.is.null,checkout_at.gt.${new Date().toISOString()}`);
+  const counts: Partial<Record<LotId, number>> = {};
+  for (const r of (data as ParkingRecord[]) ?? []) { const l = recordLot(r); if (l) counts[l] = (counts[l] ?? 0) + 1; }
+  return suggestLot(vehicle, ["lot1", ...fullLots(counts)]);
 }
 
 /**
  * Save something that may need a Lot 1 spot. If Lot 1 filled up in the
- * meantime, save it in Lot 3 instead and say so.
+ * meantime, save it in the next lot instead and say so.
  */
-async function updateWithFallback(id: string, patch: Patch): Promise<Result> {
-  const first = await update(id, patch);
+async function updateWithFallback(r: ParkingRecord, patch: Patch): Promise<Result> {
+  const first = await update(r.id, patch);
   if (first.ok || !isLotFullError(first.error)) return first;
-  const second = await update(id, { ...patch, lot: "lot3", location: "outside" });
-  return second.ok ? { ok: true, note: "Lot 1 is full, so this car was put in Lot 3." } : second;
+  const lot = await nextLot(r.vehicle_type);
+  const second = await update(r.id, { ...patch, ...lotPatch(lot) });
+  return second.ok ? { ok: true, note: `Lot 1 is full, so this car was put in ${lotName(lot)}.` } : second;
 }
 
 const lotPatch = (lot: LotId) => ({ lot, location: lot === "lot1" ? ("inside" as const) : ("outside" as const) });
 
 /** Reservation guest showed up. Paid days start counting now. */
-export function markArrived(r: ParkingRecord, lot1Full: boolean) {
-  return updateWithFallback(r.id, {
+export function markArrived(r: ParkingRecord, full: LotId[]) {
+  return updateWithFallback(r, {
     status: "parked",
     arrival_at: new Date().toISOString(),
-    ...lotPatch(suggestLot(r.vehicle_type, lot1Full)),
+    ...lotPatch(suggestLot(r.vehicle_type, full)),
   });
 }
 
@@ -70,7 +79,7 @@ export function extend(r: ParkingRecord, addDays: number) {
   // If it auto checked out a while ago, make sure the new time is in the future.
   const arrival = new Date(r.arrival_at).getTime();
   while (arrival + days * DAY <= Date.now()) days += 1;
-  return updateWithFallback(r.id, { status: "parked", days });
+  return updateWithFallback(r, { status: "parked", days });
 }
 
 export async function moveToLot(r: ParkingRecord, lot: LotId): Promise<Result> {
@@ -109,7 +118,7 @@ export function updateStay(
   change: { days: number; payment: Payment | null; amount: number | null; note: string },
 ) {
   const reopen = r.status === "checked_out" || (r.status === "parked" && new Date(r.checkout_at).getTime() <= Date.now());
-  return updateWithFallback(r.id, {
+  return updateWithFallback(r, {
     days: change.days,
     ...(reopen ? { status: "parked" as const } : {}),
     change_note: change.note.trim() || null,

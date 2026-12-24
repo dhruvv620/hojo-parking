@@ -6,7 +6,7 @@ import { activeFlag, liveStatus, type ParkingRecord } from "./types";
 import { DAY, sameDay } from "./time";
 import { LOT_CAPACITY } from "./config";
 import { withFlags } from "./flags";
-import { recordLot, type LotId } from "./lots";
+import { LOTS, recordLot, type LotId } from "./lots";
 
 /** Re-renders every 30 seconds so cars check out on time with nobody touching anything. */
 export function useNow(intervalMs = 30_000) {
@@ -75,9 +75,9 @@ export function useParking() {
     }
     const inside = parked.filter((r) => r.location === "inside"); // = Lot 1, counts toward the limit
     const outside = parked.filter((r) => r.location === "outside");
-    const byLot: Record<LotId | "none", ParkingRecord[]> = { lot1: [], lot2: [], lot3: [], hotel: [], none: [] };
+    const byLot: Record<LotId | "none", ParkingRecord[]> = { lot1: [], lot1_out: [], lot2: [], lot2_out: [], lot3: [], hotel: [], none: [] };
     for (const r of parked) byLot[recordLot(r) ?? "none"].push(r);
-    const lotCounts = { lot1: byLot.lot1.length, lot2: byLot.lot2.length, lot3: byLot.lot3.length, hotel: byLot.hotel.length };
+    const lotCounts = Object.fromEntries(LOTS.map((l) => [l.id, byLot[l.id].length])) as Record<LotId, number>;
     const leavingToday = parked
       .filter((r) => !activeFlag(r) && sameDay(r.checkout_at, new Date(now)))
       .sort((a, b) => a.checkout_at.localeCompare(b.checkout_at));
