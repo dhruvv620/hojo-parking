@@ -21,14 +21,14 @@ export function LotsPanel({ counts, picked, onPick }: { counts: Record<LotId, nu
   const row = (id: LotId) => {
     const l = lotById(id)!;
     const free = l.capacity === null ? null : l.capacity - counts[id];
+    const alone = !l.parent && !LOTS.some((o) => o.parent === id); // no second line under it: the free spots go there
     return (
       <div key={id}>
         <button type="button" onClick={() => onPick(id)} aria-pressed={picked.includes(id)}
           title={l.parent ? `Show the cars outside the ${lotById(l.parent)!.name} fence` : `Show the cars in ${id === "hotel" ? "the Hotel Lot" : l.name}`}
           className="flex min-h-9 w-full flex-wrap items-center gap-x-2 rounded-lg px-2 py-1 text-left leading-tight transition-colors hover:bg-slate-100 aria-pressed:bg-brand-50">
-          <LotDot lot={id} />
-          <span className={`whitespace-nowrap ${l.parent ? "" : "font-bold"}`}>{l.parent ? "Outside" : l.name}</span>
-          <span className={`whitespace-nowrap text-sm font-semibold ${free === null ? "ml-auto xl:ml-0 xl:w-full xl:pl-[18px]" : "ml-auto"} ${free === null || free === 0 ? "text-slate-500" : free < 0 ? "text-red-700" : free <= l.capacity! * 0.15 ? "text-amber-700" : "text-emerald-700"}`}>
+          <span className={`flex items-center gap-2 whitespace-nowrap ${l.parent ? "" : "font-bold"}`}><LotDot lot={id} /> {l.parent ? "Outside" : l.name}</span>
+          <span className={`whitespace-nowrap text-sm font-semibold ${alone ? "ml-auto xl:ml-0 xl:w-full xl:pl-[18px]" : "ml-auto"} ${free === null || free === 0 ? "text-slate-500" : free < 0 ? "text-red-700" : free <= l.capacity! * 0.15 ? "text-amber-700" : "text-emerald-700"}`}>
             {free === null ? "No limit" : free > 0 ? `${free} free` : free === 0 ? "Full" : `${-free} over`}
           </span>
         </button>
@@ -44,7 +44,7 @@ export function LotsPanel({ counts, picked, onPick }: { counts: Record<LotId, nu
 
   return (
     <section className="card overflow-hidden" aria-label="Lots">
-      <div className="grid grid-cols-2 gap-px bg-slate-200 xl:grid-cols-[1.3fr_1.3fr_1fr_1fr] min-[1400px]:grid-cols-[1.12fr_1.12fr_1fr_1fr]">
+      <div className="grid grid-cols-2 gap-px bg-slate-200 xl:grid-cols-[1.2fr_1.2fr_1fr_1fr] min-[1400px]:grid-cols-[1.12fr_1.12fr_1fr_1fr]">
         {LOTS.filter((l) => !l.parent).map((l) => {
           const out = LOTS.find((o) => o.parent === l.id);
           return (
