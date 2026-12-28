@@ -53,7 +53,7 @@ export default function QrPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl lg:max-w-[1040px] print:!max-w-none">
       <div className="mb-6 flex flex-wrap items-end gap-3 print:hidden">
         <div>
           <h1 className="text-[26px] font-bold leading-tight tracking-tight">Guest form</h1>
@@ -72,10 +72,12 @@ export default function QrPage() {
             <button className="btn-ghost ml-auto" onClick={rotate} disabled={!token}><RefreshCw /> Make new code</button>
           </div>
 
-          <div className="mb-5 print:hidden"><LotSwitches /></div>
+          {/* the sign on the left, the lots on the right (above the sign on phones) */}
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start print:!block">
+          <div className="lg:sticky lg:top-5 lg:order-2 print:hidden"><LotSwitches /></div>
 
           {/* the printable sign */}
-          <div className="card mx-auto max-w-xl p-8 text-center print:max-w-none print:border-0 sm:p-10 print:!p-0">
+          <div className="card mx-auto w-full max-w-xl p-8 lg:max-w-none text-center print:max-w-none print:border-0 sm:p-10 print:!p-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt={HOTEL_NAME} className="logo-pill mx-auto h-20 w-auto" />
             <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Parking check-in</h2>
@@ -109,6 +111,7 @@ export default function QrPage() {
             <p className="mt-6 text-sm text-slate-500 print:!mt-3">Takes about a minute. Need help? Ask the front desk.</p>
             <p className="text-sm italic text-slate-400">Toma como un minuto. ¿Necesita ayuda? Pregunte en la recepción.</p>
             <p className="mt-2 text-xs text-slate-400">The form is in English and Spanish · El formulario está en inglés y español</p>
+          </div>
           </div>
         </>
       )}
