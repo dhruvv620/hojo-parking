@@ -14,7 +14,7 @@ export function LotSwitches() {
     <section className="card p-5 print:hidden">
       <h2 className="text-[17px] font-bold tracking-tight">Mark a lot full for guests</h2>
       <p className="mb-3 text-[13px] text-slate-500">Guests are no longer sent there. A lot with every spot taken closes by itself.</p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-1">
         {LOTS.map((l) => {
           const isFull = full.includes(l.id);
           return (
