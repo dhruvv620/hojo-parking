@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Printer } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { DAILY_RATE, HOTEL_NAME } from "@/lib/config";
+import { noRateColumn, rateOf, rateValue } from "@/lib/rate";
+import { RateInput } from "@/components/RateInput";
+import { useToast } from "@/components/Toast";
 import { lotName, recordLot, vehicleLabel } from "@/lib/lots";
 import { PAYMENT_METHODS, carLabel, leftAt, liveStatus, type ParkingRecord, type StayChange } from "@/lib/types";
 
@@ -21,27 +24,33 @@ const date = (d: string | null | undefined) =>
 const dateTime = (d: string | null | undefined) =>
   d ? new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "-";
 
-/** The rate typed for a stay is kept on this computer, so printing it again gives the same receipt. */
-const rateKey = (id: string) => `hojo.receipt.rate.${id}`;
-
-/** Printable receipt for one stay: days x the rate per day staff type here. Print or "Save as PDF" from the browser. */
+/** Printable receipt for one stay: days x its rate per day, which staff can change here. Print or "Save as PDF" from the browser. */
 export default function ReceiptPage() {
   const { id } = useParams<{ id: string }>();
   const [r, setR] = useState<ParkingRecord | null>(null);
   const [changes, setChanges] = useState<StayChange[]>([]);
   const [missing, setMissing] = useState(false);
-  const [rate, setRateState] = useState(DAILY_RATE.toFixed(2));
-  useEffect(() => { try { const v = localStorage.getItem(rateKey(id)); if (v) setRateState(v); } catch { /* storage blocked */ } }, [id]);
-  const setRate = (v: string) => {
-    setRateState(v);
-    try { if (v && Number(v) !== DAILY_RATE) localStorage.setItem(rateKey(id), v); else localStorage.removeItem(rateKey(id)); } catch { /* storage blocked */ }
-  };
+  const [rate, setRate] = useState(DAILY_RATE.toFixed(2));
+  const toast = useToast();
+
+  // one save at a time and in order, so a quick second change is the one that stays
+  const sent = useRef<number | null>(null);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  /** The rate is saved with the stay, so every computer prints the same receipt. */
+  function saveRate(v: number) {
+    if (!r || v === (sent.current ?? rateOf(r))) return;
+    sent.current = v;
+    queue.current = queue.current.then(async () => {
+      const { error } = await supabaseBrowser().from("parking_records").update({ daily_rate: v === DAILY_RATE ? null : v }).eq("id", r.id);
+      if (error) toast(noRateColumn(error) ? "You can print this rate, but it is not saved. Run update 24 in Supabase to save rates." : `The rate was not saved: ${error.message}`, "warn");
+    });
+  }
 
   useEffect(() => {
     const sb = supabaseBrowser();
     sb.from("parking_records").select("*").eq("id", id).maybeSingle().then(({ data }: { data: ParkingRecord | null }) => {
       if (!data) setMissing(true);
-      else setR(data);
+      else { setR(data); setRate(rateOf(data).toFixed(2)); }
     });
     sb.from("stay_changes").select("*").eq("record_id", id).order("changed_at")
       .then(({ data }: { data: StayChange[] | null }) => setChanges(data ?? []));
@@ -50,7 +59,7 @@ export default function ReceiptPage() {
   if (missing) return <p className="py-20 text-center text-slate-500">Record not found.</p>;
   if (!r) return <div className="mx-auto max-w-2xl"><div className="skeleton h-96 rounded-2xl" /></div>;
 
-  const perDay = rate.trim() === "" || Number.isNaN(Number(rate)) ? null : Number(rate);
+  const perDay = rateValue(rate);
   const total = perDay === null ? null : perDay * r.days;
   // what staff recorded as paid, only to point out a different total
   const recorded = r.amount_paid == null ? null
@@ -73,15 +82,8 @@ export default function ReceiptPage() {
 
       <div className="card mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 p-4 print:hidden sm:px-5">
         <label htmlFor="rate" className="font-semibold">Rate per day</label>
-        <div className="relative w-32">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">$</span>
-          <input id="rate" inputMode="decimal" autoComplete="off" className="input !pl-7 font-semibold" value={rate}
-            onFocus={(e) => e.target.select()}
-            onChange={(e) => setRate(e.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1").replace(/(\.\d\d)\d+/, "$1").slice(0, 7))}
-            onBlur={() => { if (perDay !== null) setRate(perDay.toFixed(2)); }} />
-        </div>
+        <RateInput id="rate" value={rate} onChange={setRate} onDone={saveRate} />
         <span className="text-slate-600">× {r.days} day{r.days === 1 ? "" : "s"} = <b className="text-slate-900">{total === null ? "-" : money(total)}</b></span>
-        {Number(rate) !== DAILY_RATE && <button type="button" className="btn-ghost btn-sm" onClick={() => setRate(DAILY_RATE.toFixed(2))}>Back to {money(DAILY_RATE)}</button>}
         {recorded !== null && total !== null && Math.abs(recorded - total) > 0.004 && (
           <p className="w-full text-sm text-amber-800">This stay has {money(recorded)} saved as paid. The receipt will say {money(total)}.</p>
         )}

@@ -37,6 +37,8 @@ export interface ParkingRecord {
   vehicle_type: "car" | "suv" | "truck" | null;
   /** What the guest paid for the stay (shown on the receipt). */
   amount_paid?: number | null;
+  /** Price per day of this stay; empty = the usual rate. Use rateOf(). (Update 24) */
+  daily_rate?: number | null;
   payment_method?: PaymentMethod | null;
   /** Where the guest booked the parking (Rightway Parking, Way.com...). */
   booking_site?: string | null;

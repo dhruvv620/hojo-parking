@@ -110,7 +110,7 @@ If you set up the database before an update was released, run the matching file 
 - `supabase/update-11-guest-lot-choice.sql`: guests choose between the lots they may use (cars & SUVs: Lot 1 or Lot 3; trucks: Lot 2 or Lot 3).
 - `supabase/update-12-hide-spot-count.sql`: the guest page no longer receives Lot 1's spot count.
 - `supabase/update-13-devices.sql`: device log and **Remove device** (account menu → Staff → Devices).
-- `supabase/update-14-pin-and-payments.sql`: **Manager PIN** for risky actions (set it under account menu → Staff), **Amount paid / Paid by** on each stay (the receipt itself uses the rate per day typed on the receipt page, $5 to start, times the days), and the **Undo** history entry. Forgot the PIN? Run this in the Supabase SQL Editor, then set a new one:
+- `supabase/update-14-pin-and-payments.sql`: **Manager PIN** for risky actions (set it under account menu → Staff), **Amount paid / Paid by** on each stay (the receipt uses the stay's rate per day times the days), and the **Undo** history entry. Forgot the PIN? Run this in the Supabase SQL Editor, then set a new one:
   `update public.app_settings set value = '' where key = 'manager_pin';`
 - `supabase/update-15-guest-hotel-lot.sql`: guests with a car or SUV can choose the **Hotel Lot**.
 - `supabase/update-16-truck-models.sql`: a pickup or large van (Tacoma, F-150, Ram, Sprinter...) entered as Car or SUV on the guest form is saved as a **Truck** and goes to Lot 2 (or Lot 3). The model list is in `src/lib/truckModels.ts` and in this file; change both together.
@@ -120,6 +120,8 @@ If you set up the database before an update was released, run the matching file 
 - `supabase/update-20-any-checkin-date.sql`: the check-in date can be **any day** (up to 60 days back or a year ahead). A past day backfills the stay. A future day is saved as a **reservation** (no spot used); when that car arrives and fills in the form again with the same plate, the reservation becomes the parked car.
 
 **Outside the fence** (run `supabase/update-23-outside-spots.sql`, after update 21): 9 extra spots outside Lot 1 and 4 outside Lot 2, counted on their own. The guest form sends cars and SUVs to Lot 1, then Lot 3, then outside the Lot 1 fence, then outside the Lot 2 fence; trucks to Lot 2, then Lot 3, then outside the Lot 2 fence. When all are full it says to ask the front desk. Guests can't pick an outside spot while a normal one is open. Staff can move a car with the "..." menu or on the car's page.
+
+**Rate per day** (run `supabase/update-24-daily-rate.sql`): starts at $5 (`DAILY_RATE` in `src/lib/config.ts`) and can be changed for each car on Check in a car or on its receipt. Amount to collect, extra days and the receipt all use it.
 
 **Dashboard:** each circle shows how many cars are in the lot; the thin inner circle is the spots outside its fence. Click a lot, or "Outside", to see only its cars, or tick any mix of lots above the list. The tabs show cars in the lots, overstayed, not registered, leaving today, arriving, and checked out (with the lot they left from). Click a car to extend, check out or move it. **Spots** shows every spot as a tile. To mark a lot full for guests, open **Guest form**.
 

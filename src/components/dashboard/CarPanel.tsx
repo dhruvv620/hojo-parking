@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { FlagOff, X } from "lucide-react";
-import { DAILY_RATE } from "@/lib/config";
+import { rateOf } from "@/lib/rate";
 import { LOTS, lotFits, recordLot, vehicleLabel, type LotId } from "@/lib/lots";
 import { fmtDateTime, fmtDuration } from "@/lib/time";
 import { activeFlag, carLabel, originLabel, overBy, type ParkingRecord } from "@/lib/types";
@@ -48,7 +48,7 @@ export function CarPanel({ r, now, counts, owedDays, onClose, onCheckOut, onStay
 
         {flag === "overstayed" && (
           <p className="mt-3.5 rounded-lg bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700">
-            Overstayed: {overBy(r, now)}. ${owedDays * DAILY_RATE} to extend {owedDays} day{owedDays === 1 ? "" : "s"}.
+            Overstayed: {overBy(r, now)}. ${+(owedDays * rateOf(r)).toFixed(2)} to extend {owedDays} day{owedDays === 1 ? "" : "s"}.
           </p>
         )}
         {flag === "unregistered" && <p className="mt-3.5 rounded-lg bg-violet-50 px-3 py-2.5 text-sm font-semibold text-violet-700">Nobody checked this car in. Add the guest to register it.</p>}
