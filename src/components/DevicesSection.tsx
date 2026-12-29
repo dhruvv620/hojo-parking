@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Laptop, MonitorSmartphone, Pencil, RotateCcw, Smartphone, Tablet, Wifi, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { POLL_MS, poll } from "@/lib/poll";
 import { getDeviceKey } from "@/lib/device";
 import { fmtDateTime, fmtDuration } from "@/lib/time";
 import type { Device } from "@/lib/types";
@@ -24,8 +23,7 @@ function DeviceIcon({ label }: { label: string | null }) {
 
 const ago = (iso: string) => {
   const ms = Date.now() - new Date(iso).getTime();
-  // open screens check in every 5 minutes (POLL_MS)
-  return ms < POLL_MS + 90_000 ? "active now" : `active ${fmtDuration(ms)} ago`;
+  return ms < 90_000 ? "active now" : `active ${fmtDuration(ms)} ago`;
 };
 
 /** Staff page: every phone/computer that has used the app, with Remove / Restore. */
@@ -54,13 +52,14 @@ export function DevicesSection() {
 
   useEffect(() => {
     load();
-    return poll(load);
+    const t = setInterval(load, 30_000);
+    return () => clearInterval(t);
   }, [load]);
 
   async function remove(d: Device) {
     const ok = await confirm({
       title: `Remove ${d.name ?? d.label ?? "this device"}?`,
-      message: "It's blocked right away, signed out within about 5 minutes, and can't use the parking app again unless you restore it here. (If someone clears their browser, it shows up below as a new device.)",
+      message: "It's signed out within about a minute and can't use the parking app again unless you restore it here. (If someone clears their browser, it shows up below as a new device.)",
       confirmText: "Remove device",
       tone: "danger",
     });

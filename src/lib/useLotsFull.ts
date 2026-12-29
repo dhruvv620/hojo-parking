@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "./supabase/client";
-import { poll } from "./poll";
 import type { LotId } from "./lots";
 
 /**
  * Lots staff have marked "Full" for the guest check-in form.
- * Refreshes every 5 minutes and when someone comes back to the tab, so all desks agree.
+ * Refreshes every 30 seconds and when the window regains focus, so all desks agree.
  */
 export function useLotsFull() {
   const [full, setFull] = useState<LotId[]>([]);
@@ -26,7 +25,9 @@ export function useLotsFull() {
 
   useEffect(() => {
     load();
-    return poll(load);
+    const t = setInterval(load, 30_000);
+    window.addEventListener("focus", load);
+    return () => { clearInterval(t); window.removeEventListener("focus", load); };
   }, [load]);
 
   const setLotFull = useCallback(async (lot: LotId, isFull: boolean) => {

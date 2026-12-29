@@ -5,15 +5,14 @@ import { useRouter } from "next/navigation";
 import { LogOut, MonitorX, ShieldAlert } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { deviceLabel } from "@/lib/device";
-import { poll } from "@/lib/poll";
 
 type State = "checking" | "ok" | "pending" | "removed";
 
 /**
  * Shows the app only to approved staff on a device that hasn't been removed.
- * Registers this device when the app opens and checks again every 5 minutes
- * and when someone comes back to the tab. The database blocks a removed device
- * straight away; this screen just explains it and signs the device out.
+ * Registers this device when the app opens and checks again every minute, so
+ * a device removed on the Staff page is signed out within about a minute.
+ * The database enforces the same rules; this screen just explains them.
  */
 export function StaffGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -44,7 +43,9 @@ export function StaffGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     check();
     supabaseBrowser().auth.getUser().then(({ data }: { data: { user: { email?: string } | null } }) => setEmail(data.user?.email ?? null));
-    return poll(check);
+    const t = setInterval(check, 60_000);
+    window.addEventListener("focus", check);
+    return () => { clearInterval(t); window.removeEventListener("focus", check); };
   }, [check]);
 
   async function signOut() {
