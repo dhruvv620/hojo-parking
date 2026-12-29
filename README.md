@@ -81,7 +81,7 @@ Tip: on a tablet or phone, open the link and use "Add to Home Screen" so it open
 
 Account menu → **Staff** → **Devices** lists every phone and computer that has used the app: browser and system, country and internet address, **At hotel / Outside hotel**, first used, last active. New devices are tagged **New** and announced on the dashboard.
 
-- **Remove device:** that device is signed out within about a minute and blocked (it sees "This device was removed"). **Restore** undoes it. You can't remove the device you're using.
+- **Remove device:** that device is blocked right away and signed out within about 5 minutes (it sees "This device was removed"). **Restore** undoes it. You can't remove the device you're using.
 - **This is the hotel network:** press once on a front-desk computer so other devices show "At hotel" or "Outside hotel".
 - **Rename** (pencil) a device, e.g. "Front desk PC". The Stay history shows which device made each change.
 - If someone clears their browser or uses a private window, they appear as a new device (tagged **New**). To stop a person completely, change the shared password.

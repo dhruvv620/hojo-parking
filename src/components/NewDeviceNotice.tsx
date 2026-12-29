@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { MonitorSmartphone, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { getDeviceKey } from "@/lib/device";
+import { poll } from "@/lib/poll";
 import { fmtDateTime } from "@/lib/time";
 import type { Device } from "@/lib/types";
 
@@ -31,8 +32,7 @@ export function NewDeviceNotice() {
       setHotelIp(((s.data as { value: string } | null)?.value) ?? "");
     };
     load();
-    const t = setInterval(load, 60_000);
-    return () => clearInterval(t);
+    return poll(load);
   }, []);
 
   if (list.length === 0) return null;

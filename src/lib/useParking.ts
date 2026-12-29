@@ -6,6 +6,7 @@ import { activeFlag, liveStatus, type ParkingRecord } from "./types";
 import { DAY, sameDay } from "./time";
 import { LOT_CAPACITY } from "./config";
 import { withFlags } from "./flags";
+import { POLL_MS, poll } from "./poll";
 import { LOTS, recordLot, type LotId } from "./lots";
 
 /** Re-renders every 30 seconds so cars check out on time with nobody touching anything. */
@@ -48,18 +49,22 @@ export function useParking() {
   useEffect(() => {
     load();
     const sb = supabaseBrowser();
+    let live = false;
+    let dropped = false;
     const channel = sb
       .channel("parking-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "parking_records" }, () => load())
-      .subscribe();
-    // backup refresh in case the live connection drops
-    const t = setInterval(load, 60_000);
-    const onFocus = () => load();
-    window.addEventListener("focus", onFocus);
+      .subscribe((status: string) => {
+        live = status === "SUBSCRIBED";
+        if (!live) dropped = true;
+        // connected again: catch up on anything missed
+        else if (dropped) { dropped = false; load(); }
+      });
+    // backup refresh: rarely while the live connection works, every minute while it is down
+    const stop = poll(load, () => (live ? POLL_MS : 60_000));
     return () => {
       sb.removeChannel(channel);
-      clearInterval(t);
-      window.removeEventListener("focus", onFocus);
+      stop();
     };
   }, [load]);
 
