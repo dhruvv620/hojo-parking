@@ -13,6 +13,8 @@ import { LOTS, VEHICLES, fullLots, lotById, lotFits, lotName, lotOrderFor, norma
 import { useLotsFull } from "@/lib/useLotsFull";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { DAILY_RATE, LOT_CAPACITY } from "@/lib/config";
+import { noRateColumn, rateOf, rateValue } from "@/lib/rate";
+import { RateInput } from "./RateInput";
 import { PAYMENT_METHODS, UNREGISTERED_NAME, activeFlag, isLotFullError, liveStatus, saveError, type ParkingRecord, type PaymentMethod, type Source } from "@/lib/types";
 import { addDays, fmtDateTime, fmtTime, fromLocalInput, toLocalInput } from "@/lib/time";
 import { CustomerSuggest, type Customer } from "./CustomerSuggest";
@@ -69,6 +71,7 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
     arrival: toLocalInput(record?.arrival_at ?? new Date()),
     days: record?.days ?? 1,
     notes: record?.notes ?? "",
+    rate: rateOf(record).toFixed(2),
     amount_paid: record?.amount_paid != null ? String(record.amount_paid) : "",
     payment_method: (record?.payment_method ?? null) as PaymentMethod | null,
     spot: (record?.spot_x != null && record?.spot_y != null
@@ -137,7 +140,8 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
   const days = Math.max(1, Math.min(365, Number(f.days) || 1));
   const checkout = addDays(arrivalIso, days);
   // price of the stay and what is still to collect
-  const price = days * DAILY_RATE;
+  const rate = rateValue(f.rate) ?? DAILY_RATE;
+  const price = days * rate;
   const paidNow = f.amount_paid.trim() === "" ? null : Number(f.amount_paid) || 0;
   const toCollect = Math.max(0, price - (paidNow ?? 0));
   const fullyPaid = paidNow != null && toCollect === 0;
@@ -192,9 +196,12 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
     };
 
     const sb = supabaseBrowser().from("parking_records");
-    const { data, error } = isNew
-      ? await sb.insert(payload).select().single()
-      : await sb.update(payload).eq("id", record.id).select().single();
+    // the rate is only sent when it isn't the usual one (or was changed back), so saving still works before update 24 is run
+    const withRate = rate !== rateOf(record) ? { ...payload, daily_rate: rate === DAILY_RATE ? null : rate } : payload;
+    const send = (p: typeof payload) => (isNew ? sb.insert(p).select().single() : sb.update(p).eq("id", record.id).select().single());
+    let { data, error } = await send(withRate);
+    const rateLost = noRateColumn(error);
+    if (rateLost) ({ data, error } = await send(payload));
 
     setBusy(false);
     if (error) {
@@ -206,7 +213,8 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
       }
       return;
     }
-    onSaved(data as ParkingRecord, forceNext ? `Lot 1 was full, so this car was saved in ${lotName(nextLot)}.` : undefined);
+    onSaved(data as ParkingRecord, forceNext ? `Lot 1 was full, so this car was saved in ${lotName(nextLot)}.`
+      : rateLost ? `Car saved, but not the ${usd(rate)} rate. Run update 24 in Supabase to save rates.` : undefined);
   }
 
   function onSubmit(e: React.FormEvent) {
@@ -487,7 +495,11 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
           )}
           <hr className="my-4 border-slate-200" />
           </>}
-        {/* price of the stay: days x daily rate */}
+        {/* price of the stay: days x the rate per day */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <label htmlFor="rate" className="font-semibold">Rate per day</label>
+          <RateInput id="rate" value={f.rate} onChange={(v) => set("rate", v)} />
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className={"text-sm font-semibold " + (fullyPaid ? "text-emerald-700" : "text-amber-700")}>
@@ -496,7 +508,7 @@ export function CarForm({ record, insideCount, lotCounts = {}, onSaved, onUpdate
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span className="text-2xl font-extrabold tabular-nums text-slate-900">{usd(fullyPaid ? price : paidNow != null ? toCollect : price)}</span>
               <span className="text-sm text-slate-600">
-                {days} day{days > 1 ? "s" : ""} × {usd(DAILY_RATE)} = {usd(price)}{paidNow != null && toCollect > 0 ? " · " + usd(paidNow) + " paid" : ""}
+                {days} day{days > 1 ? "s" : ""} × {usd(rate)} = {usd(price)}{paidNow != null && toCollect > 0 ? " · " + usd(paidNow) + " paid" : ""}
               </span>
             </div>
           </div>

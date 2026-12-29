@@ -8,7 +8,7 @@ import { useRun } from "./Toast";
 import { updateStay, undoTo } from "@/lib/actions";
 import type { ParkingRecord, Payment } from "@/lib/types";
 import { DAY, fmtDateTime, fmtTime } from "@/lib/time";
-import { DAILY_RATE } from "@/lib/config";
+import { rateOf } from "@/lib/rate";
 
 const PAYMENTS: { value: Payment; label: string; sub: string; icon: React.ReactNode; on: string }[] = [
   { value: "paid", label: "Paid", sub: "Customer paid", icon: <CircleCheck />, on: "border-emerald-500 bg-emerald-50 text-emerald-800 shadow-[0_0_0_3px_rgb(16_185_129/0.15)]" },
@@ -63,7 +63,7 @@ export function UpdateStayDialog({ record, presetAdd = 0, onClose, onSaved }: {
   const needsPayment = diff > 0;
   const missingPayment = needsPayment && !payment;
   // price of the extra days; used when no amount is typed
-  const extraPrice = diff > 0 ? diff * DAILY_RATE : 0;
+  const extraPrice = diff > 0 ? diff * rateOf(record) : 0;
 
   async function save() {
     setTried(true);
@@ -178,7 +178,7 @@ export function UpdateStayDialog({ record, presetAdd = 0, onClose, onSaved }: {
         </div>
         {extraPrice > 0 && (
           <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            Extra {diff} day{diff > 1 ? "s" : ""} × {"$" + DAILY_RATE.toFixed(2)} = <b className="tabular-nums">{"$" + extraPrice.toFixed(2)}</b> to collect
+            Extra {diff} day{diff > 1 ? "s" : ""} × {"$" + rateOf(record).toFixed(2)} = <b className="tabular-nums">{"$" + extraPrice.toFixed(2)}</b> to collect
           </p>
         )}
         {tried && missingPayment && (

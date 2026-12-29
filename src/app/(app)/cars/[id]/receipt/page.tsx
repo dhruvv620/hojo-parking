@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Printer } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { HOTEL_NAME } from "@/lib/config";
+import { DAILY_RATE, HOTEL_NAME } from "@/lib/config";
+import { noRateColumn, rateOf, rateValue } from "@/lib/rate";
+import { RateInput } from "@/components/RateInput";
+import { useToast } from "@/components/Toast";
 import { lotName, recordLot, vehicleLabel } from "@/lib/lots";
 import { PAYMENT_METHODS, carLabel, leftAt, liveStatus, type ParkingRecord, type StayChange } from "@/lib/types";
 
@@ -21,18 +24,33 @@ const date = (d: string | null | undefined) =>
 const dateTime = (d: string | null | undefined) =>
   d ? new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "-";
 
-/** Printable receipt for one stay. Print or "Save as PDF" from the browser. */
+/** Printable receipt for one stay: days x its rate per day, which staff can change here. Print or "Save as PDF" from the browser. */
 export default function ReceiptPage() {
   const { id } = useParams<{ id: string }>();
   const [r, setR] = useState<ParkingRecord | null>(null);
   const [changes, setChanges] = useState<StayChange[]>([]);
   const [missing, setMissing] = useState(false);
+  const [rate, setRate] = useState(DAILY_RATE.toFixed(2));
+  const toast = useToast();
+
+  // one save at a time and in order, so a quick second change is the one that stays
+  const sent = useRef<number | null>(null);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  /** The rate is saved with the stay, so every computer prints the same receipt. */
+  function saveRate(v: number) {
+    if (!r || v === (sent.current ?? rateOf(r))) return;
+    sent.current = v;
+    queue.current = queue.current.then(async () => {
+      const { error } = await supabaseBrowser().from("parking_records").update({ daily_rate: v === DAILY_RATE ? null : v }).eq("id", r.id);
+      if (error) toast(noRateColumn(error) ? "You can print this rate, but it is not saved. Run update 24 in Supabase to save rates." : `The rate was not saved: ${error.message}`, "warn");
+    });
+  }
 
   useEffect(() => {
     const sb = supabaseBrowser();
     sb.from("parking_records").select("*").eq("id", id).maybeSingle().then(({ data }: { data: ParkingRecord | null }) => {
       if (!data) setMissing(true);
-      else setR(data);
+      else { setR(data); setRate(rateOf(data).toFixed(2)); }
     });
     sb.from("stay_changes").select("*").eq("record_id", id).order("changed_at")
       .then(({ data }: { data: StayChange[] | null }) => setChanges(data ?? []));
@@ -41,10 +59,11 @@ export default function ReceiptPage() {
   if (missing) return <p className="py-20 text-center text-slate-500">Record not found.</p>;
   if (!r) return <div className="mx-auto max-w-2xl"><div className="skeleton h-96 rounded-2xl" /></div>;
 
-  const paidExtensions = changes.filter((c) => c.payment === "paid" && c.amount && Number(c.amount) > 0);
-  const due = changes.filter((c) => c.payment === "unpaid" && c.amount).reduce((s, c) => s + Number(c.amount), 0);
-  const base = r.amount_paid != null ? Number(r.amount_paid) : null;
-  const total = (base ?? 0) + paidExtensions.reduce((s, c) => s + Number(c.amount), 0);
+  const perDay = rateValue(rate);
+  const total = perDay === null ? null : perDay * r.days;
+  // what staff recorded as paid, only to point out a different total
+  const recorded = r.amount_paid == null ? null
+    : Number(r.amount_paid) + changes.filter((c) => c.payment === "paid" && c.amount).reduce((s, c) => s + Number(c.amount), 0);
   const method = PAYMENT_METHODS.find((m) => m.id === r.payment_method)?.label;
   const s = liveStatus(r, Date.now());
   const ended = s === "auto_out" || s === "checked_out";
@@ -58,14 +77,17 @@ export default function ReceiptPage() {
         <Link href={`/cars/${r.id}`} className="group inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 transition hover:text-brand-700">
           <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" /> Back to {r.guest_name}
         </Link>
-        <button className="btn-primary ml-auto" onClick={() => window.print()}><Printer /> Print or save as PDF</button>
+        <button className="btn-primary ml-auto" disabled={total === null} onClick={() => window.print()}><Printer /> Print or save as PDF</button>
       </div>
 
-      {base == null && (
-        <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 print:hidden">
-          No amount paid is saved for this stay. Add it under <b>Stay</b> on the guest&apos;s page so the receipt shows it.
-        </p>
-      )}
+      <div className="card mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 p-4 print:hidden sm:px-5">
+        <label htmlFor="rate" className="font-semibold">Rate per day</label>
+        <RateInput id="rate" value={rate} onChange={setRate} onDone={saveRate} />
+        <span className="text-slate-600">× {r.days} day{r.days === 1 ? "" : "s"} = <b className="text-slate-900">{total === null ? "-" : money(total)}</b></span>
+        {recorded !== null && total !== null && Math.abs(recorded - total) > 0.004 && (
+          <p className="w-full text-sm text-amber-800">This stay has {money(recorded)} saved as paid. The receipt will say {money(total)}.</p>
+        )}
+      </div>
 
       <article className="receipt card p-6 sm:p-10 print:border-0 print:p-0 print:shadow-none">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6">
@@ -111,33 +133,19 @@ export default function ReceiptPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               <tr>
-                <td className="py-2.5 pr-3">Parking, {date(r.arrival_at)} to {date(r.checkout_at)}</td>
-                <td className="py-2.5 text-right tabular-nums">{base != null ? money(base) : "-"}</td>
+                <td className="py-2.5 pr-3">
+                  Parking, {date(r.arrival_at)} to {date(r.checkout_at)}
+                  <span className="block text-slate-500">{r.days} day{r.days === 1 ? "" : "s"} × {perDay === null ? "-" : money(perDay)} per day</span>
+                </td>
+                <td className="py-2.5 text-right align-top tabular-nums">{total === null ? "-" : money(total)}</td>
               </tr>
-              {paidExtensions.map((c) => {
-                const add = c.old_days != null && c.new_days != null ? c.new_days - c.old_days : 0;
-                return (
-                  <tr key={c.id}>
-                    <td className="py-2.5 pr-3">
-                      {add > 0 ? `Extra ${add} day${add === 1 ? "" : "s"}` : "Stay change"} ({date(c.changed_at)})
-                    </td>
-                    <td className="py-2.5 text-right tabular-nums">{money(Number(c.amount))}</td>
-                  </tr>
-                );
-              })}
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-slate-300">
-                <td className="pt-3 text-base font-bold">Total paid</td>
-                <td className="pt-3 text-right text-base font-extrabold tabular-nums">{money(total)}</td>
+                <td className="pt-3 text-base font-bold">Total</td>
+                <td className="pt-3 text-right text-base font-extrabold tabular-nums">{total === null ? "-" : money(total)}</td>
               </tr>
               {method && <tr><td colSpan={2} className="pt-1 text-xs text-slate-500">Paid by {method.toLowerCase()}</td></tr>}
-              {due > 0 && (
-                <tr>
-                  <td className="pt-2 font-semibold text-amber-700">Balance due</td>
-                  <td className="pt-2 text-right font-bold tabular-nums text-amber-700">{money(due)}</td>
-                </tr>
-              )}
             </tfoot>
           </table>
         </section>

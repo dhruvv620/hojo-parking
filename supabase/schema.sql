@@ -4400,3 +4400,12 @@ revoke all on function public.guest_check_in(text, text, text, text, text, text,
 grant execute on function public.guest_check_in(text, text, text, text, text, text, text, text, text, text, date, text, text, text, date) to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 25. Price per day of each stay (same as update-24-daily-rate.sql)
+-- =====================================================================
+alter table public.parking_records add column if not exists daily_rate numeric(8, 2)
+  check (daily_rate >= 0 and daily_rate < 10000);
+
+notify pgrst, 'reload schema';
