@@ -91,7 +91,7 @@ const en = {
   } as Record<LotId, string>,
   truckTitle: (name: string, kind: TruckKind) => kind === "van" ? `Your ${name} is a large van.` : `Your ${name} is a pickup truck.`,
   truckBody: (newLot: string | null) => newLot
-    ? `Trucks and large vans can't park in Lot 1 or the Hotel Lot. We changed your vehicle to Truck and your lot to ${newLot}.`
+    ? `Trucks and large vans can't park in Lot 1. We changed your vehicle to Truck and your lot to ${newLot}.`
     : "Trucks and large vans count as Truck. We changed your vehicle to Truck.",
   notTruck: "Not a truck? Ask the front desk.",
   changed: "Changed",
@@ -182,7 +182,7 @@ const es: typeof en = {
   },
   truckTitle: (name: string, kind: TruckKind) => kind === "van" ? `Su ${name} es una van grande.` : `Su ${name} es una pickup.`,
   truckBody: (newLot: string | null) => newLot
-    ? `Las pickups y vans grandes no pueden estacionarse en el Lote 1 ni en el Lote del hotel. Cambiamos su vehículo a Pickup y su lote a ${newLot}.`
+    ? `Las pickups y vans grandes no pueden estacionarse en el Lote 1. Cambiamos su vehículo a Pickup y su lote a ${newLot}.`
     : "Las pickups y vans grandes cuentan como Pickup. Cambiamos su vehículo a Pickup.",
   notTruck: "¿No es una pickup? Pregunte en la recepción.",
   changed: "Cambiado",

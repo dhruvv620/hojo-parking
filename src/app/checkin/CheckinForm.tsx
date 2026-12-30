@@ -25,7 +25,7 @@ const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDat
 const daysFromToday = (d: Date) => Math.round((startOfDay(d).getTime() - startOfDay(new Date()).getTime()) / 86_400_000);
 const niceError = (m: string) => m.replace(/^[A-Z_]+:\s*/, "");
 
-/** Lots a guest can pick. The Hotel Lot is for cars and SUVs only. */
+/** Lots a guest can pick. The Hotel Lot is for cars and SUVs only, and only comes up when Lot 1 and Lot 3 are both full. */
 const GUEST_LOTS: LotId[] = ["lot1", "lot2", "lot3", "lot1_out", "lot2_out", "hotel"];
 const guestFits = (id: LotId, v: VehicleType) => (id === "hotel" ? v !== "truck" : lotFits(id, v));
 
@@ -108,11 +108,12 @@ export function CheckinForm() {
   // and (Lot 1) not out of spots. Cars & SUVs: Lot 1 / Lot 3; trucks: Lot 2 / Lot 3.
   // Outside the fence only opens when those are full.
   const open = (id: LotId) => !lotsFull.includes(id) && !(id === "lot1" && !lot1Open);
+  const hotelShown = !open("lot1") && !open("lot3");
   const inLots = vehicle ? lotOrderFor(vehicle).filter((id) => !lotById(id)!.parent && open(id)) : [];
   // the one outside spot to offer: the first that still has room
   const outside = vehicle && hasOutside && inLots.length === 0 ? lotOrderFor(vehicle).find((id) => lotById(id)!.parent && open(id)) : undefined;
   const options: LotId[] = vehicle
-    ? GUEST_LOTS.filter((id) => guestFits(id, vehicle) && open(id) && (!lotById(id)!.parent || id === outside))
+    ? GUEST_LOTS.filter((id) => guestFits(id, vehicle) && open(id) && (!lotById(id)!.parent || id === outside) && (id !== "hotel" || hotelShown))
     : [];
   // everything but the Hotel Lot is full: nobody is sent there without asking
   const askDesk = !!vehicle && options.every((id) => id === "hotel");
@@ -375,7 +376,7 @@ export function CheckinForm() {
               <SquareParking className="h-4 w-4 text-slate-400" /> {t.rules}
             </div>
             <ul className="space-y-1.5">
-              {LOTS.filter((l) => !l.parent).map((l) => (
+              {LOTS.filter((l) => !l.parent && (l.id !== "hotel" || (hotelShown && vehicle !== "truck"))).map((l) => (
                 <li key={l.id} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition ${!askDesk && lot?.id === l.id ? "bg-brand-50 ring-1 ring-brand-200" : ""}`}>
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${l.dot}`} />
                   <b className="w-20 shrink-0">{t.lotName[l.id]}</b>
